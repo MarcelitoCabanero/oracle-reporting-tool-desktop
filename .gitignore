@@ -27,3 +27,5 @@ Thumbs.db
 
 .impeccable/
 database/
+!electron/database/
+!electron/database/migrations.ts

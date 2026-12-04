@@ -113,8 +113,8 @@ DB_TRUST_SERVER_CERTIFICATE=
 - `npm run dist:win` — Builds a Windows x64 NSIS installer locally into `release/`.
 
 ### Publishing Updates
-1. Increment `"version"` in `package.json` (currently `1.1.1`).
-2. Commit and push the changes, then push a matching version tag (e.g. `v1.1.1`).
-3. The GitHub Actions workflow builds the Windows NSIS installer and publishes the installer and `electron-updater` metadata to GitHub Releases.
-4. Installed apps check the GitHub Releases feed, download updates in the background, and display a **Restart to update** action without requiring manual reinstallation.
+1. Increment `"version"` in `package.json`.
+2. Commit and push the changes, then push a matching `v<version>` tag (e.g. `v1.1.1`).
+3. Confirm the tagged GitHub Actions workflow succeeds. It publishes the Windows NSIS installer and `electron-updater` metadata (`latest.yml`) to GitHub Releases; a release containing only the installer cannot be detected by installed apps.
+4. Installed apps check for updates at startup and every five minutes, download updates in the background, and display a **Restart to update** action without requiring manual reinstallation.
 
