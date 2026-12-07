@@ -16,6 +16,7 @@ import type {
 
 type Preset = 'mtd' | '30d' | 'ytd' | 'custom'
 type Granularity = 'month' | 'quarter' | 'year'
+type SalesGranularity = 'daily' | 'monthly'
 type ChannelMetricMode = 'sales' | 'qty' | 'avg'
 
 interface Agg {
@@ -48,6 +49,7 @@ interface InsightPageCache {
   year: string
   customFrom: string
   customTo: string
+  salesView: SalesGranularity
   granularity: Granularity
   channelMode: ChannelMetricMode
   data: FinanceInsightLoadResult | null
@@ -328,17 +330,22 @@ function Kpi({
 function Card({
   title,
   subtitle,
+  action,
   children,
 }: {
   title: string
   subtitle?: string
+  action?: React.ReactNode
   children: React.ReactNode
 }) {
   return (
     <section className="fi-card">
       <header className="fi-card-head">
         <h6>{title}</h6>
-        {subtitle && <span className="fi-note">{subtitle}</span>}
+        <div className="d-flex align-items-center gap-2 flex-wrap">
+          {subtitle && <span className="fi-note">{subtitle}</span>}
+          {action}
+        </div>
       </header>
       {children}
     </section>
@@ -375,17 +382,29 @@ function heatStyle(v: number | null): React.CSSProperties {
   return { background: `rgba(${rgb}, ${intensity})` }
 }
 
-/** Interactive SVG Daily Net Sales Area Chart with Recharts-style hover tooltip. */
+interface NetSalesPoint {
+  date: string
+  axisLabel?: string
+  tooltipTitle?: string
+  netSales: number
+  guests: number
+  checks: number
+  apc: number
+}
+
+/** Interactive SVG Net Sales Area Chart (Daily or Monthly) with Recharts-style hover tooltip. */
 function NetSalesAreaChart({
   data,
+  granularity = 'daily',
 }: {
-  data: Array<{ date: string; netSales: number; guests: number; checks: number; apc: number }>
+  data: NetSalesPoint[]
+  granularity?: SalesGranularity
 }) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
   const width = 760
   const height = 240
   const padL = 56
-  const padR = 16
+  const padR = 24
   const padT = 12
   const padB = 28
   const plotW = width - padL - padR
@@ -398,14 +417,14 @@ function NetSalesAreaChart({
 
   const linePoints = data.map((d, i) => `${xAt(i).toFixed(1)},${yAt(d.netSales).toFixed(1)}`).join(' ')
   const areaPath =
-    data.length > 0
+    data.length > 1
       ? `M ${xAt(0).toFixed(1)} ${(padT + plotH).toFixed(1)} L ${data
           .map((d, i) => `${xAt(i).toFixed(1)} ${yAt(d.netSales).toFixed(1)}`)
           .join(' L ')} L ${xAt(data.length - 1).toFixed(1)} ${(padT + plotH).toFixed(1)} Z`
       : ''
 
   const ticks = [0, 0.25, 0.5, 0.75, 1]
-  const labelStep = Math.max(1, Math.ceil(data.length / 8))
+  const labelStep = granularity === 'monthly' ? Math.max(1, Math.ceil(data.length / 12)) : Math.max(1, Math.ceil(data.length / 8))
   const colW = data.length > 1 ? plotW / (data.length - 1) : plotW
 
   const activePoint = hoverIdx !== null && data[hoverIdx] ? data[hoverIdx] : null
@@ -418,7 +437,7 @@ function NetSalesAreaChart({
         viewBox={`0 0 ${width} ${height}`}
         className="fi-svg-chart"
         role="img"
-        aria-label="Daily Net Sales Area Chart"
+        aria-label={`${granularity === 'monthly' ? 'Monthly' : 'Daily'} Net Sales Area Chart`}
       >
         <defs>
           <linearGradient id="fiAreaFill" x1="0" y1="0" x2="0" y2="1">
@@ -469,7 +488,7 @@ function NetSalesAreaChart({
               <circle
                 cx={xAt(i)}
                 cy={yAt(d.netSales)}
-                r={isHovered ? 5.5 : 3}
+                r={isHovered ? 5.5 : granularity === 'monthly' ? 4 : 3}
                 fill="var(--fi-c1)"
                 stroke={isHovered ? 'var(--fi-card)' : 'none'}
                 strokeWidth={isHovered ? 2 : 0}
@@ -482,7 +501,7 @@ function NetSalesAreaChart({
                   fontSize="10.5"
                   fill="var(--fi-muted)"
                 >
-                  {d.date.slice(5)}
+                  {d.axisLabel ?? d.date.slice(5)}
                 </text>
               )}
               <rect
@@ -507,7 +526,7 @@ function NetSalesAreaChart({
             top: 12,
           }}
         >
-          <div className="fi-tooltip-title">{activePoint.date}</div>
+          <div className="fi-tooltip-title">{activePoint.tooltipTitle ?? activePoint.date}</div>
           <div className="fi-tooltip-row">
             <span className="fi-tooltip-label">
               <span className="fi-dot" style={{ background: 'var(--fi-c1)' }} />
@@ -1011,6 +1030,7 @@ export default function InsightPage() {
   const [year, setYear] = useState<string>(pageCache?.year ?? years[0])
   const [customFrom, setCustomFrom] = useState<string>(pageCache?.customFrom ?? default30d.from)
   const [customTo, setCustomTo] = useState<string>(pageCache?.customTo ?? default30d.to)
+  const [salesView, setSalesView] = useState<SalesGranularity>(pageCache?.salesView ?? 'daily')
   const [granularity, setGranularity] = useState<Granularity>(pageCache?.granularity ?? 'month')
   const [channelMode, setChannelMode] = useState<ChannelMetricMode>(
     pageCache?.channelMode ?? 'sales',
@@ -1056,15 +1076,57 @@ export default function InsightPage() {
       year,
       customFrom,
       customTo,
+      salesView,
       granularity,
       channelMode,
       data,
     }
-  }, [preset, month, year, customFrom, customTo, granularity, channelMode, data])
+  }, [preset, month, year, customFrom, customTo, salesView, granularity, channelMode, data])
 
   const overview = data?.overview ?? null
   const dist = data?.distribution ?? null
   const growth = data?.growth ?? null
+
+  const monthlyOverview = useMemo<NetSalesPoint[]>(() => {
+    if (!overview) return []
+    const byMonth = new Map<
+      string,
+      { netSales: number; guests: number; checks: number; days: number }
+    >()
+    for (const d of overview.daily) {
+      const ym = d.date.slice(0, 7)
+      const cur = byMonth.get(ym) ?? { netSales: 0, guests: 0, checks: 0, days: 0 }
+      cur.netSales += d.netSales
+      cur.guests += d.guests
+      cur.checks += d.checks
+      cur.days += 1
+      byMonth.set(ym, cur)
+    }
+    return Array.from(byMonth.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([ym, v]) => {
+        const [y, m] = ym.split('-').map(Number)
+        const fullLabel = new Date(Date.UTC(y, m - 1, 1)).toLocaleString('en-US', {
+          month: 'long',
+          year: 'numeric',
+          timeZone: 'UTC',
+        })
+        return {
+          date: ym,
+          axisLabel: monthLabel(ym),
+          tooltipTitle: `${fullLabel} (${v.days} ${v.days === 1 ? 'day' : 'days'})`,
+          netSales: v.netSales,
+          guests: v.guests,
+          checks: v.checks,
+          apc: v.guests > 0 ? v.netSales / v.guests : 0,
+        }
+      })
+  }, [overview])
+
+  const salesSeries = useMemo<NetSalesPoint[]>(() => {
+    if (!overview) return []
+    return salesView === 'monthly' ? monthlyOverview : overview.daily
+  }, [overview, salesView, monthlyOverview])
 
   const kpi = useMemo(() => {
     if (!overview) return null
@@ -1266,35 +1328,70 @@ export default function InsightPage() {
       </div>
 
       <div className="fi-grid">
-        {/* Daily Net Sales Area Chart */}
+        {/* Net Sales Area Chart (Daily / Monthly toggle) */}
         <div className="fi-span-2">
           <Card
             title="Net Sales"
-            subtitle={overview ? `Daily (${overview.range.dateFrom} to ${overview.range.dateTo})` : 'Daily'}
+            subtitle={
+              overview
+                ? `${salesView === 'monthly' ? 'Monthly' : 'Daily'} (${overview.range.dateFrom} to ${overview.range.dateTo})`
+                : salesView === 'monthly'
+                  ? 'Monthly'
+                  : 'Daily'
+            }
+            action={
+              <div className="btn-group btn-group-sm salestarget-seg-group" role="tablist" aria-label="Net Sales Granularity">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={salesView === 'daily'}
+                  className={`btn ${
+                    salesView === 'daily' ? 'salestarget-seg-btn-active' : 'salestarget-seg-btn'
+                  }`}
+                  onClick={() => setSalesView('daily')}
+                >
+                  Daily
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={salesView === 'monthly'}
+                  className={`btn ${
+                    salesView === 'monthly' ? 'salestarget-seg-btn-active' : 'salestarget-seg-btn'
+                  }`}
+                  onClick={() => setSalesView('monthly')}
+                >
+                  Monthly
+                </button>
+              </div>
+            }
           >
             {loading && !overview ? (
               <div className="fi-empty">Loading...</div>
-            ) : !overview || overview.daily.length === 0 ? (
+            ) : !overview || salesSeries.length === 0 ? (
               <div className="fi-empty">No data for the selected filters.</div>
             ) : (
-              <NetSalesAreaChart data={overview.daily} />
+              <NetSalesAreaChart key={salesView} data={salesSeries} granularity={salesView} />
             )}
           </Card>
         </div>
 
         {/* APC Breakdown Table */}
         <div className="fi-span-2">
-          <Card title="APC" subtitle="Net sales ÷ guest count (Daily breakdown)">
+          <Card
+            title="APC"
+            subtitle={`Net sales ÷ guest count (${salesView === 'monthly' ? 'Monthly' : 'Daily'} breakdown)`}
+          >
             {loading && !overview ? (
               <div className="fi-empty">Loading...</div>
-            ) : !overview || overview.daily.length === 0 ? (
+            ) : !overview || salesSeries.length === 0 ? (
               <div className="fi-empty">No data for the selected filters.</div>
             ) : (
               <div className="fi-scroll">
                 <table className="fi-table">
                   <thead>
                     <tr>
-                      <th>Date</th>
+                      <th>{salesView === 'monthly' ? 'Month' : 'Date'}</th>
                       <th>Net Sales</th>
                       <th>Guests</th>
                       <th>APC</th>
@@ -1303,11 +1400,11 @@ export default function InsightPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {[...overview.daily]
+                    {[...salesSeries]
                       .sort((a, b) => b.date.localeCompare(a.date))
                       .map((d) => (
                         <tr key={d.date}>
-                          <td>{d.date}</td>
+                          <td>{salesView === 'monthly' ? (d.axisLabel ?? d.date) : d.date}</td>
                           <td>{peso(d.netSales)}</td>
                           <td>{int(d.guests)}</td>
                           <td>{d.guests > 0 ? peso(d.apc) : '—'}</td>
@@ -1321,9 +1418,19 @@ export default function InsightPage() {
                       const { current: c } = overview.kpis
                       const totApc = c.guests > 0 ? c.netSales / c.guests : 0
                       const totAvgCheck = c.checks > 0 ? c.netSales / c.checks : 0
+                      const unit =
+                        salesView === 'monthly'
+                          ? salesSeries.length === 1
+                            ? 'month'
+                            : 'months'
+                          : salesSeries.length === 1
+                            ? 'day'
+                            : 'days'
                       return (
                         <tr className="fw-bold">
-                          <td>Total ({overview.daily.length} days)</td>
+                          <td>
+                            Total ({salesSeries.length} {unit})
+                          </td>
                           <td>{peso(c.netSales)}</td>
                           <td>{int(c.guests)}</td>
                           <td>{c.guests > 0 ? peso(totApc) : '—'}</td>

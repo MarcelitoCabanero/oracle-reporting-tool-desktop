@@ -448,10 +448,15 @@ voidSummary: {
 scPwd: { generate: (input: { dateFrom: string; dateTo: string; type: string }) => ipcRenderer.invoke('sc-pwd:generate', input), exportExcel: (input: unknown) => ipcRenderer.invoke('sc-pwd:export-excel', input), exportPdf: (input: unknown) => ipcRenderer.invoke('sc-pwd:export-pdf', input) },
 salesTarget: {
   load: (input: { targetYear: number; targetQuarter: number }) => ipcRenderer.invoke('sales-target:load', input),
+  loadSales: (input: { dateFrom: string; dateTo: string }) => ipcRenderer.invoke('sales-target:load-sales', input),
   exportWorksheetExcel: (input: unknown) => ipcRenderer.invoke('sales-target:export-worksheet-excel', input),
   exportWorksheetPdf: (input: unknown) => ipcRenderer.invoke('sales-target:export-worksheet-pdf', input),
   exportAnalyticsExcel: (input: unknown) => ipcRenderer.invoke('sales-target:export-analytics-excel', input),
   exportAnalyticsPdf: (input: unknown) => ipcRenderer.invoke('sales-target:export-analytics-pdf', input),
+  exportMsrExcel: (input: unknown) => ipcRenderer.invoke('sales-target:export-msr-excel', input),
+  exportMsrPdf: (input: unknown) => ipcRenderer.invoke('sales-target:export-msr-pdf', input),
+  exportSalesExcel: (input: unknown) => ipcRenderer.invoke('sales-target:export-sales-excel', input),
+  exportSalesPdf: (input: unknown) => ipcRenderer.invoke('sales-target:export-sales-pdf', input),
 },
 financeInsight: {
   load: (input: { dateFrom: string; dateTo: string }) => ipcRenderer.invoke('finance-insight:load', input),

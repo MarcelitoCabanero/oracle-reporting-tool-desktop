@@ -999,10 +999,15 @@ voidSummary: {
 scPwd: { generate: (input: { dateFrom: string; dateTo: string; type: string }) => Promise<Array<Record<string, unknown>>>; exportExcel: (input: unknown) => Promise<{ success: boolean; canceled: boolean; message: string }>; exportPdf: (input: unknown) => Promise<{ success: boolean; canceled: boolean; message: string }> }
 salesTarget: {
   load: (input: { targetYear: number; targetQuarter: number }) => Promise<import('../../electron/sales-target/sales-target.repository').SalesTargetLoadResult>
+  loadSales: (input: { dateFrom: string; dateTo: string }) => Promise<import('../../electron/sales-target/sales-target.repository').SalesTargetMenuItemSalesResult>
   exportWorksheetExcel: (input: unknown) => Promise<{ success: boolean; canceled: boolean; message: string; filePath?: string }>
   exportWorksheetPdf: (input: unknown) => Promise<{ success: boolean; canceled: boolean; message: string; filePath?: string }>
   exportAnalyticsExcel: (input: unknown) => Promise<{ success: boolean; canceled: boolean; message: string; filePath?: string }>
   exportAnalyticsPdf: (input: unknown) => Promise<{ success: boolean; canceled: boolean; message: string; filePath?: string }>
+  exportMsrExcel: (input: unknown) => Promise<{ success: boolean; canceled: boolean; message: string; filePath?: string }>
+  exportMsrPdf: (input: unknown) => Promise<{ success: boolean; canceled: boolean; message: string; filePath?: string }>
+  exportSalesExcel: (input: unknown) => Promise<{ success: boolean; canceled: boolean; message: string; filePath?: string }>
+  exportSalesPdf: (input: unknown) => Promise<{ success: boolean; canceled: boolean; message: string; filePath?: string }>
 }
 financeInsight: {
   load: (input: { dateFrom: string; dateTo: string }) => Promise<import('../../electron/finance-insight/finance-insight.repository').FinanceInsightLoadResult>
