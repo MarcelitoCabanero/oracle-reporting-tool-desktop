@@ -17,6 +17,9 @@ import { registerEmployeeSalesIpc } from './ipc/employee-sales.ipc.js'
 import { registerHourlySalesIpc } from './ipc/hourly-sales.ipc.js'
 import { syncPendingHourlyEntries } from './hourly-sales/hourly-sales.repository.js'
 import { syncPendingSummaryInputs } from './hourly-sales/hourly-summary.repository.js'
+import { getLocalDbPool } from './database/localdb.js'
+import { getHourlyDbPool } from './database/hourlydb.js'
+import { runDatabaseMigrations } from './database/migrations.js'
 import { registerScPwdIpc } from './ipc/sc-pwd.ipc.js'
 import { registerSalesTargetIpc } from './ipc/sales-target.ipc.js'
 import { registerFinanceInsightIpc } from './ipc/finance-insight.ipc.js'
@@ -40,12 +43,43 @@ type AppUpdateStatus =
   | 'error'
   | 'idle'
 
+interface AppUpdateProgress {
+  percent: number
+  transferred: number
+  total: number
+  bytesPerSecond: number
+}
+
 let appUpdateStatus: AppUpdateStatus = 'idle'
+let appUpdateProgress: AppUpdateProgress | null = null
 let updateFound = false
+
+async function runConfiguredDatabaseMigrations() {
+  const targets = [
+    { name: 'checkpostingdb' as const, connect: getLocalDbPool },
+    { name: 'oracledb' as const, connect: getHourlyDbPool },
+  ]
+
+  await Promise.all(targets.map(async ({ name, connect }) => {
+    try {
+      await runDatabaseMigrations(await connect(), name)
+    } catch (error) {
+      console.error(`Unable to apply ${name} database migrations:`, error)
+    }
+  }))
+}
 
 function sendUpdateStatus(status: AppUpdateStatus) {
   appUpdateStatus = status
+  if (status === 'checking' || status === 'available' || status === 'error' || status === 'idle') {
+    sendUpdateProgress(null)
+  }
   mainWindow?.webContents.send('app:update-status', status)
+}
+
+function sendUpdateProgress(progress: AppUpdateProgress | null) {
+  appUpdateProgress = progress
+  mainWindow?.webContents.send('app:update-progress', progress)
 }
 
 async function checkForUpdates() {
@@ -103,6 +137,8 @@ ipcMain.handle('app:get-version', () => {
 })
 
 ipcMain.handle('app:get-update-status', () => appUpdateStatus)
+
+ipcMain.handle('app:get-update-progress', () => appUpdateProgress)
 
 ipcMain.handle('app:install-update', () => {
   if (!app.isPackaged) {
@@ -191,9 +227,11 @@ ipcMain.handle('pos-journal:export-pdf', async (_event, checkNumber: string) => 
 })
 
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   app.setAppUserModelId('com.cfi.oracle-reporting-tool')
+  await runConfiguredDatabaseMigrations()
   createWindow()
+  setInterval(() => void runConfiguredDatabaseMigrations(), 60_000)
   retryPendingHourlySync()
   setInterval(retryPendingHourlySync, 60_000)
 
@@ -209,8 +247,26 @@ app.whenReady().then(() => {
       updateFound = true
       sendUpdateStatus('available')
     })
-    autoUpdater.on('download-progress', () => sendUpdateStatus('downloading'))
-    autoUpdater.on('update-downloaded', () => sendUpdateStatus('ready'))
+    autoUpdater.on('download-progress', (progressInfo) => {
+      sendUpdateStatus('downloading')
+      sendUpdateProgress({
+        percent: Number.isFinite(progressInfo.percent)
+          ? Math.min(100, Math.max(0, progressInfo.percent))
+          : 0,
+        transferred: Number(progressInfo.transferred) || 0,
+        total: Number(progressInfo.total) || 0,
+        bytesPerSecond: Number(progressInfo.bytesPerSecond) || 0,
+      })
+    })
+    autoUpdater.on('update-downloaded', () => {
+      sendUpdateProgress({
+        percent: 100,
+        transferred: appUpdateProgress?.total ?? 0,
+        total: appUpdateProgress?.total ?? 0,
+        bytesPerSecond: 0,
+      })
+      sendUpdateStatus('ready')
+    })
     autoUpdater.on('update-not-available', () => {
       sendUpdateStatus(updateFound ? 'error' : 'idle')
     })

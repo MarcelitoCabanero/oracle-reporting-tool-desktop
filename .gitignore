@@ -25,5 +25,7 @@ Thumbs.db
 
 .README.md
 
-
+.impeccable/
 database/
+!electron/database/
+!electron/database/migrations.ts

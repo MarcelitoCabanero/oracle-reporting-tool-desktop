@@ -36,9 +36,11 @@ interface SystemHealthResult {
   localDbConnected: boolean
   localLocationTableExists: boolean
   hqDbConnected: boolean
+  requiresStoreSelection: boolean
+  localSetupError: string | null
   message: string
 }
-type DatabaseKey = 'local' | 'hq' | 'headq' | 'hourly'
+type DatabaseKey = 'local' | 'hq' | 'hourly'
 interface DatabaseConnectionSettingsView {
   server: string
   database: string
@@ -68,6 +70,12 @@ interface LocationOption {
   locationName: string
 }
 export type AppUpdateStatus = 'checking' | 'available' | 'downloading' | 'ready' | 'error' | 'idle'
+export interface AppUpdateProgress {
+  percent: number
+  transferred: number
+  total: number
+  bytesPerSecond: number
+}
 interface VersionCheckResult {
   success: boolean
   currentVersion: string
@@ -728,9 +736,11 @@ declare global {
         getVersion: () =>
           Promise<string>
         getUpdateStatus: () => Promise<AppUpdateStatus>
+        getUpdateProgress: () => Promise<AppUpdateProgress | null>
         installUpdate: () => Promise<void>
         retryUpdate: () => Promise<void>
         onUpdateStatus: (callback: (status: AppUpdateStatus) => void) => () => void
+        onUpdateProgress: (callback: (progress: AppUpdateProgress | null) => void) => () => void
       }
 
       auth: {
@@ -753,12 +763,17 @@ declare global {
         ) => Promise<ConnectionTestResult>
         getLocationOptions: (
           settings: ConnectionSettingsView,
-          token?: string,
+          token: string,
         ) => Promise<LocationOption[]>
-        provisionLocalDatabase: (
+        getFirstRunStoreOptions: () => Promise<LocationOption[]>
+        setFirstRunStore: (locationId: number) => Promise<ConnectionTestResult>
+        initializeLocalDatabase: (
           settings: ConnectionSettingsView,
-          locationIds: number[],
-          token?: string,
+        ) => Promise<ConnectionTestResult>
+        setLocalStore: (
+          settings: ConnectionSettingsView,
+          locationId: number,
+          token: string,
         ) => Promise<ConnectionTestResult>
         saveBootstrap: (settings: ConnectionSettingsView) => Promise<ConnectionTestResult>
         saveAdmin: (settings: ConnectionSettingsView, token: string) => Promise<ConnectionTestResult>
@@ -767,6 +782,7 @@ declare global {
     healthCheck: () => Promise<SystemHealthResult>
       checkVersion:
     () => Promise<VersionCheckResult>
+      runFirstRunSetup: () => Promise<{ success: boolean; message: string }>
   }
   loadSummary: (
   dateFrom: string,
