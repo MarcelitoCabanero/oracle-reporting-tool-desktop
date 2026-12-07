@@ -107,7 +107,7 @@ function Sidebar({ activePage, userRole, collapsed, onToggleCollapse, theme, onT
           <NavItem label="Hourly Sales" page="hourly-sales" icon={<Clock3 size={18} />} activePage={activePage} collapsed={collapsed} onNavigate={onNavigate} />
           <NavItem label="System Sales" page="system-sales" icon={<FileBarChart size={18} />} activePage={activePage} collapsed={collapsed} onNavigate={onNavigate} />
           <NavItem label="Menu Item" page="menu-item" icon={<Menu size={18} />} activePage={activePage} collapsed={collapsed} onNavigate={onNavigate} />
-          <NavItem label="Sales Target" page="sales-target" icon={<Target size={18} />} activePage={activePage} collapsed={collapsed} onNavigate={onNavigate} />
+          <NavItem label="DSR" page="sales-target" icon={<Target size={18} />} activePage={activePage} collapsed={collapsed} onNavigate={onNavigate} />
           <NavItem label="POS Journal" page="pos-journal" icon={<NotebookText size={18} />} activePage={activePage} collapsed={collapsed} onNavigate={onNavigate} />
         </SidebarSection>
         <SidebarSection title="FINANCE" collapsed={collapsed}>

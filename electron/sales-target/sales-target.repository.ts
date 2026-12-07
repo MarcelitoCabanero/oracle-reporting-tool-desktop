@@ -2,6 +2,7 @@ import sql from 'mssql'
 import { getHqDbPool } from '../database/hqdb.js'
 import {
   bindDateRangesPredicate,
+  compressDateRanges,
   enumerateDates,
   normalizeSqlDate,
   splitDateRangeByHqPosted,
@@ -156,6 +157,38 @@ export interface SalesTargetCategoryRow {
   ActualCategoryMixPct: number
 }
 
+export interface SalesTargetMsrDailyCategoryCell {
+  categoryCode: string
+  targetSales: number
+  actualNetSales: number
+  actualGrossSales: number
+  salesAchievementPct: number
+  targetQty: number
+  actualQty: number
+  qtyAchievementPct: number
+}
+
+export interface SalesTargetMsrDailyRow {
+  businessDate: string
+  targetMonth: number
+  dayOfMonth: number
+  dayNameShort: string
+  isWeekendOrHd: boolean
+  dayTypeLabel: 'WD' | 'WE/HD'
+  holidayName: string | null
+  hasActualData: boolean
+  targetNetSales: number
+  actualNetSales: number
+  actualGrossSales: number
+  varianceNetSales: number
+  achievementPct: number
+  targetCustomerCount: number
+  actualCustomerCount: number
+  targetApc: number
+  actualApc: number
+  categories: Record<string, SalesTargetMsrDailyCategoryCell>
+}
+
 export interface SalesTargetLoadResult {
   locationName: string
   orgLocationRef: string
@@ -165,6 +198,7 @@ export interface SalesTargetLoadResult {
   summary: SalesTargetAnalyticsSummaryRow[]
   weekdayWeekendBreakdown: SalesTargetWeekdayWeekendRow[]
   categoryBreakdown: SalesTargetCategoryRow[]
+  msrDailyRows: SalesTargetMsrDailyRow[]
   warning?: string
 }
 
@@ -1001,6 +1035,122 @@ export async function loadSalesTargetData(input: {
     }
   }
 
+  // 6. Build MSR Daily Breakdown Rows for every calendar day of the 3 months in the quarter
+  const dsrByDateMap = new Map<string, { netSales: number; grossSales: number; guestCount: number }>()
+  for (const pt of allCyDsr) {
+    const prev = dsrByDateMap.get(pt.businessDate)
+    if (prev) {
+      prev.netSales += pt.netSales
+      prev.grossSales += pt.grossSales
+      prev.guestCount += pt.guestCount
+    } else {
+      dsrByDateMap.set(pt.businessDate, {
+        netSales: pt.netSales,
+        grossSales: pt.grossSales,
+        guestCount: pt.guestCount,
+      })
+    }
+  }
+
+  const catByDateCodeMap = new Map<string, { netSales: number; grossSales: number; qty: number }>()
+  for (const pt of allCyCats) {
+    const key = `${pt.businessDate}|${pt.categoryCode}`
+    const prev = catByDateCodeMap.get(key)
+    if (prev) {
+      prev.netSales += pt.netSales
+      prev.grossSales += pt.grossSales
+      prev.qty += pt.qty
+    } else {
+      catByDateCodeMap.set(key, {
+        netSales: pt.netSales,
+        grossSales: pt.grossSales,
+        qty: pt.qty,
+      })
+    }
+  }
+
+  const DAY_SHORT_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+  const msrDailyRows: SalesTargetMsrDailyRow[] = []
+
+  for (const wm of worksheetMonths) {
+    const mNum = wm.targetMonth
+    const mStart = `${targetYear}-${String(mNum).padStart(2, '0')}-01`
+    const mLast = new Date(Date.UTC(targetYear, mNum, 0)).getUTCDate()
+    const mEnd = `${targetYear}-${String(mNum).padStart(2, '0')}-${String(mLast).padStart(2, '0')}`
+    const monthDates = enumerateDates(mStart, mEnd)
+
+    for (const dt of monthDates) {
+      const dObj = new Date(`${dt}T00:00:00Z`)
+      const dayOfMonth = dObj.getUTCDate()
+      const dayNameShort = DAY_SHORT_NAMES[dObj.getUTCDay()] ?? ''
+      const isWeHd = isWeekendOrHolidayDate(dt, holidayMap)
+      const holidayName = holidayMap.get(dt) ?? null
+
+      const dayTargetSales = isWeHd
+        ? wm.dailyTargetSalesWeekendHd
+        : wm.dailyTargetSalesWeekday
+      const dayTargetCc = isWeHd
+        ? wm.dailyCustomerCountWeekendHd
+        : wm.dailyCustomerCountWeekday
+      const dayTargetApc = isWeHd
+        ? wm.avgPerCheckWeekendHd
+        : wm.avgPerCheckWeekday
+
+      const dsrPt = dsrByDateMap.get(dt)
+      const actNet = dsrPt?.netSales ?? 0
+      const actGross = dsrPt?.grossSales ?? 0
+      const actCc = dsrPt?.guestCount ?? 0
+      const actApc = actCc > 0 ? actNet / actCc : 0
+      const varNet = actNet - dayTargetSales
+      const achvPct = dayTargetSales > 0 ? (actNet / dayTargetSales) * 100 : 0
+
+      let hasCatData = false
+      const catCells: Record<string, SalesTargetMsrDailyCategoryCell> = {}
+      for (const cat of wm.categories) {
+        const tgtCatSales = isWeHd ? cat.dailySalesWeekendHd : cat.dailySalesWeekday
+        const tgtCatQty = isWeHd ? cat.dailyQtyWeekendHd : cat.dailyQtyWeekday
+        const catPt = catByDateCodeMap.get(`${dt}|${cat.categoryCode}`)
+        const actCatNet = catPt?.netSales ?? 0
+        const actCatGross = catPt?.grossSales ?? 0
+        const actCatQty = catPt?.qty ?? 0
+        if (actCatNet !== 0 || actCatGross !== 0 || actCatQty !== 0) {
+          hasCatData = true
+        }
+        catCells[cat.categoryCode] = {
+          categoryCode: cat.categoryCode,
+          targetSales: tgtCatSales,
+          actualNetSales: actCatNet,
+          actualGrossSales: actCatGross,
+          salesAchievementPct: tgtCatSales > 0 ? (actCatNet / tgtCatSales) * 100 : 0,
+          targetQty: tgtCatQty,
+          actualQty: actCatQty,
+          qtyAchievementPct: tgtCatQty > 0 ? (actCatQty / tgtCatQty) * 100 : 0,
+        }
+      }
+
+      msrDailyRows.push({
+        businessDate: dt,
+        targetMonth: mNum,
+        dayOfMonth,
+        dayNameShort,
+        isWeekendOrHd: isWeHd,
+        dayTypeLabel: isWeHd ? 'WE/HD' : 'WD',
+        holidayName,
+        hasActualData: Boolean(dsrPt) || hasCatData,
+        targetNetSales: dayTargetSales,
+        actualNetSales: actNet,
+        actualGrossSales: actGross,
+        varianceNetSales: varNet,
+        achievementPct: achvPct,
+        targetCustomerCount: dayTargetCc,
+        actualCustomerCount: actCc,
+        targetApc: dayTargetApc,
+        actualApc: actApc,
+        categories: catCells,
+      })
+    }
+  }
+
   return {
     locationName: store.locationName,
     orgLocationRef,
@@ -1010,6 +1160,294 @@ export async function loadSalesTargetData(input: {
     summary,
     weekdayWeekendBreakdown,
     categoryBreakdown,
+    msrDailyRows,
     warning: hqWarning,
+  }
+}
+
+export interface SalesTargetMenuItemSalesRow {
+  itemNumber: string
+  itemName: string
+  salesType: string
+  qty: number
+  grossAmount: number
+  itemDiscount: number
+  netSales: number
+}
+
+export interface SalesTargetMenuItemSalesTotals {
+  qty: number
+  grossAmount: number
+  itemDiscount: number
+  netSales: number
+}
+
+export interface SalesTargetMenuItemSalesResult {
+  locationName: string
+  orgLocationRef: string
+  dateFrom: string
+  dateTo: string
+  dataSource: 'hq' | 'hybrid' | 'local'
+  hqDaysCount: number
+  localDaysCount: number
+  salesTypes: string[]
+  rows: SalesTargetMenuItemSalesRow[]
+  totals: SalesTargetMenuItemSalesTotals
+  warning?: string
+}
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+const STANDARD_SALES_TYPE_ORDER = ['NORMAL', 'DEL-FP', 'DEL-GRB', 'FOC']
+
+function sortSalesTypes(types: string[]): string[] {
+  return [...types].sort((a, b) => {
+    const idxA = STANDARD_SALES_TYPE_ORDER.indexOf(a.toUpperCase())
+    const idxB = STANDARD_SALES_TYPE_ORDER.indexOf(b.toUpperCase())
+    if (idxA !== -1 && idxB !== -1) return idxA - idxB
+    if (idxA !== -1) return -1
+    if (idxB !== -1) return 1
+    return a.localeCompare(b)
+  })
+}
+
+async function queryHqMenuItemSalesByType(
+  hqPool: sql.ConnectionPool,
+  locationName: string,
+  ranges: DateRangeChunk[],
+  useAggTable: boolean,
+): Promise<SalesTargetMenuItemSalesRow[]> {
+  if (ranges.length === 0) return []
+  const req = hqPool.request().input('locationName', sql.VarChar(100), locationName)
+  const predicate = bindDateRangesPredicate(req, 'businessdate', ranges, 'hqMi')
+
+  const res = useAggTable
+    ? await req.query(`
+        SELECT
+          LTRIM(RTRIM(CAST(itemnumber AS VARCHAR(50)))) AS ITEMNUMBER,
+          MAX(itemname) AS ITEMNAME,
+          ISNULL(NULLIF(LTRIM(RTRIM(sales_type)), ''), 'UNSPECIFIED') AS SalesType,
+          SUM(ISNULL(qty, 0)) AS qty,
+          SUM(ISNULL(gross_amount, 0)) AS AmtTotal,
+          SUM(ISNULL(item_discount, 0)) AS itemDiscount,
+          SUM(ISNULL(net_sales, 0)) AS netsales
+        FROM dbo.agg_daily_menuitem
+        WHERE locationname = @locationName
+          AND ${predicate}
+        GROUP BY
+          LTRIM(RTRIM(CAST(itemnumber AS VARCHAR(50)))),
+          ISNULL(NULLIF(LTRIM(RTRIM(sales_type)), ''), 'UNSPECIFIED')
+      `)
+    : await req.query(`
+        SELECT
+          LTRIM(RTRIM(CAST(ITEMNUMBER AS VARCHAR(50)))) AS ITEMNUMBER,
+          MAX(ITEMNAME) AS ITEMNAME,
+          ISNULL(NULLIF(LTRIM(RTRIM(REVENUECENTERNAME)), ''), 'UNSPECIFIED') AS SalesType,
+          SUM(ISNULL(LINECOUNT, 0)) AS qty,
+          SUM(ISNULL(LINETOTAL, 0)) AS AmtTotal,
+          ROUND(
+            SUM(
+              ISNULL(LessVAT, 0) +
+              ISNULL(LessSC, 0) +
+              ISNULL(LessPWD, 0) +
+              ISNULL(lessEMP, 0) +
+              ISNULL(lessNationalAth, 0)
+            ),
+            2
+          ) AS itemDiscount,
+          SUM(ISNULL(netsales, 0)) AS netsales
+        FROM dbo.dts_details
+        WHERE locationname = @locationName
+          AND ${predicate}
+          AND TRANSACTIONTYPE = 'Item Sale'
+          AND ITEMNUMBER NOT IN (9801, 9802, 9803)
+        GROUP BY
+          LTRIM(RTRIM(CAST(ITEMNUMBER AS VARCHAR(50)))),
+          ISNULL(NULLIF(LTRIM(RTRIM(REVENUECENTERNAME)), ''), 'UNSPECIFIED')
+      `)
+
+  return res.recordset.map((row) => ({
+    itemNumber: String(row.ITEMNUMBER ?? '').trim(),
+    itemName: String(row.ITEMNAME ?? '').trim(),
+    salesType: String(row.SalesType ?? '').trim() || 'UNSPECIFIED',
+    qty: toNum(row.qty),
+    grossAmount: toNum(row.AmtTotal),
+    itemDiscount: toNum(row.itemDiscount),
+    netSales: toNum(row.netsales),
+  }))
+}
+
+async function queryLocalMenuItemSalesByType(
+  ranges: DateRangeChunk[],
+): Promise<SalesTargetMenuItemSalesRow[]> {
+  if (ranges.length === 0) return []
+  const localPool = await getLocalDbPool()
+  const req = localPool.request()
+  const predicate = bindDateRangesPredicate(req, 'businessdate', ranges, 'locMi')
+
+  const res = await req.query(`
+    SELECT
+      LTRIM(RTRIM(CAST(itemnumber AS VARCHAR(50)))) AS ITEMNUMBER,
+      MAX(itemname) AS ITEMNAME,
+      ISNULL(NULLIF(LTRIM(RTRIM(salestype)), ''), 'UNSPECIFIED') AS SalesType,
+      SUM(ISNULL(qty, 0)) AS qty,
+      SUM(ISNULL(grossamt, 0)) AS AmtTotal,
+      SUM(ISNULL(itemdiscount, 0)) AS itemDiscount,
+      SUM(ISNULL(netsales, 0)) AS netsales
+    FROM dbo.v_menuitem_summary
+    WHERE ${predicate}
+      AND (ISNULL(qty, 0) <> 0 OR ISNULL(grossamt, 0) <> 0 OR ISNULL(netsales, 0) <> 0)
+    GROUP BY
+      LTRIM(RTRIM(CAST(itemnumber AS VARCHAR(50)))),
+      ISNULL(NULLIF(LTRIM(RTRIM(salestype)), ''), 'UNSPECIFIED')
+  `)
+
+  return res.recordset.map((row) => ({
+    itemNumber: String(row.ITEMNUMBER ?? '').trim(),
+    itemName: String(row.ITEMNAME ?? '').trim(),
+    salesType: String(row.SalesType ?? '').trim() || 'UNSPECIFIED',
+    qty: toNum(row.qty),
+    grossAmount: toNum(row.AmtTotal),
+    itemDiscount: toNum(row.itemDiscount),
+    netSales: toNum(row.netsales),
+  }))
+}
+
+export async function loadSalesTargetMenuItemSales(input: {
+  dateFrom: string
+  dateTo: string
+}): Promise<SalesTargetMenuItemSalesResult> {
+  const dateFrom = String(input.dateFrom ?? '').trim()
+  const dateTo = String(input.dateTo ?? '').trim()
+  if (!ISO_DATE_RE.test(dateFrom) || !ISO_DATE_RE.test(dateTo)) {
+    throw new Error('Valid Date From and Date To (YYYY-MM-DD) are required.')
+  }
+  if (dateTo < dateFrom) {
+    throw new Error('Date To cannot be earlier than Date From.')
+  }
+
+  const store = await resolveLockedLocalStore()
+  if (!store.locationName) {
+    throw new Error('Unable to resolve local store from dbo.dts_location.')
+  }
+
+  const allDates = enumerateDates(dateFrom, dateTo)
+  let hqDates: string[] = []
+  let hqRows: SalesTargetMenuItemSalesRow[] = []
+  let warning: string | undefined
+
+  try {
+    const hqPool = await getHqDbPool()
+    const probe = await hqPool.request().query(`
+      SELECT
+        CASE WHEN OBJECT_ID('dbo.agg_daily_menuitem', 'U') IS NOT NULL THEN 1 ELSE 0 END AS hasAgg,
+        CASE WHEN OBJECT_ID('dbo.dts_details', 'U') IS NOT NULL THEN 1 ELSE 0 END AS hasRaw
+    `)
+    const hasAgg = Number(probe.recordset[0]?.hasAgg ?? 0) === 1
+    const hasRaw = Number(probe.recordset[0]?.hasRaw ?? 0) === 1
+
+    if (hasAgg || hasRaw) {
+      const dateQuery = hasAgg
+        ? `
+          SELECT DISTINCT CAST(businessdate AS date) AS businessDate
+          FROM dbo.agg_daily_menuitem
+          WHERE locationname = @locationName
+            AND businessdate BETWEEN @dateFrom AND @dateTo
+        `
+        : `
+          SELECT DISTINCT CAST(businessdate AS date) AS businessDate
+          FROM dbo.dts_details
+          WHERE locationname = @locationName
+            AND businessdate BETWEEN @dateFrom AND @dateTo
+            AND TRANSACTIONTYPE = 'Item Sale'
+            AND ITEMNUMBER NOT IN (9801, 9802, 9803)
+        `
+      const postedRes = await hqPool
+        .request()
+        .input('locationName', sql.VarChar(100), store.locationName)
+        .input('dateFrom', sql.Date, dateFrom)
+        .input('dateTo', sql.Date, dateTo)
+        .query(dateQuery)
+
+      const postedSet = new Set(
+        postedRes.recordset.map((r) => normalizeSqlDate(r.businessDate)).filter(Boolean),
+      )
+      hqDates = allDates.filter((d) => postedSet.has(d))
+
+      if (hqDates.length > 0) {
+        hqRows = await queryHqMenuItemSalesByType(
+          hqPool,
+          store.locationName,
+          compressDateRanges(hqDates),
+          hasAgg,
+        )
+      }
+    }
+  } catch (error) {
+    console.warn('HQDB lookup failed for Sales Target Menu Item Sales; falling back to LocalDB.', error)
+    warning =
+      'HQ database could not be reached. Showing available Local POS data only (purged historical dates may be incomplete).'
+  }
+
+  const hqDateSet = new Set(hqDates)
+  const localDates = allDates.filter((d) => !hqDateSet.has(d))
+  const localRows =
+    localDates.length > 0 ? await queryLocalMenuItemSalesByType(compressDateRanges(localDates)) : []
+
+  const merged = new Map<string, SalesTargetMenuItemSalesRow>()
+  for (const list of [hqRows, localRows]) {
+    for (const r of list) {
+      if (!r.itemNumber) continue
+      const key = `${r.itemNumber}||${r.salesType}`
+      const existing = merged.get(key)
+      if (!existing) {
+        merged.set(key, { ...r })
+      } else {
+        if (!existing.itemName && r.itemName) existing.itemName = r.itemName
+        existing.qty += r.qty
+        existing.grossAmount += r.grossAmount
+        existing.itemDiscount += r.itemDiscount
+        existing.netSales += r.netSales
+      }
+    }
+  }
+
+  const rows = Array.from(merged.values()).sort(
+    (a, b) =>
+      a.itemNumber.localeCompare(b.itemNumber, undefined, { numeric: true }) ||
+      a.salesType.localeCompare(b.salesType),
+  )
+
+  const salesTypeSet = new Set<string>()
+  const totals = rows.reduce<SalesTargetMenuItemSalesTotals>(
+    (acc, r) => {
+      salesTypeSet.add(r.salesType)
+      acc.qty += r.qty
+      acc.grossAmount += r.grossAmount
+      acc.itemDiscount += r.itemDiscount
+      acc.netSales += r.netSales
+      return acc
+    },
+    { qty: 0, grossAmount: 0, itemDiscount: 0, netSales: 0 },
+  )
+
+  const dataSource: 'hq' | 'hybrid' | 'local' =
+    hqDates.length > 0 && localDates.length > 0
+      ? 'hybrid'
+      : hqDates.length > 0
+        ? 'hq'
+        : 'local'
+
+  return {
+    locationName: store.locationName,
+    orgLocationRef: store.orgLocationRef,
+    dateFrom,
+    dateTo,
+    dataSource,
+    hqDaysCount: hqDates.length,
+    localDaysCount: localDates.length,
+    salesTypes: sortSalesTypes(Array.from(salesTypeSet)),
+    rows,
+    totals,
+    warning,
   }
 }

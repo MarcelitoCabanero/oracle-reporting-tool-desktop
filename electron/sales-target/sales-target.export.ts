@@ -4,8 +4,10 @@ import fs from 'node:fs/promises'
 import type {
   SalesTargetAnalyticsSummaryRow,
   SalesTargetCategoryRow,
+  SalesTargetMsrDailyRow,
   SalesTargetWeekdayWeekendRow,
   SalesTargetWorksheet,
+  SalesTargetWorksheetMonth,
 } from './sales-target.repository.js'
 
 export interface SalesTargetExportResult {
@@ -13,6 +15,19 @@ export interface SalesTargetExportResult {
   canceled: boolean
   message: string
   filePath?: string
+}
+
+export interface SalesTargetMsrExportInput {
+  targetYear: number
+  targetQuarter: number
+  targetMonth: number
+  monthName: string
+  locationName: string
+  orgLocationRef?: string
+  salesMetric: 'net' | 'gross'
+  categoryMode: 'qty' | 'sales'
+  monthWorksheet: SalesTargetWorksheetMonth
+  dailyRows: SalesTargetMsrDailyRow[]
 }
 
 export interface SalesTargetAnalyticsExportInput {
@@ -878,4 +893,659 @@ export async function exportSalesTargetAnalyticsPdf(
 
   await renderHtmlToPdf(html, target.filePath)
   return result(true, false, 'Sales Target Analytics PDF exported successfully.', target.filePath)
+}
+
+export async function exportSalesTargetMsrExcel(
+  input: SalesTargetMsrExportInput,
+  parent?: BrowserWindow,
+): Promise<SalesTargetExportResult> {
+  const safeLoc = (input.locationName || 'Store').replace(/[^a-zA-Z0-9_-]/g, '_')
+  const safeMon = (input.monthName || `M${input.targetMonth}`).replace(/[^a-zA-Z0-9_-]/g, '_')
+  const target = await save(
+    parent,
+    'Export MSR Daily Breakdown Excel',
+    `Sales_Target_MSR_${safeLoc}_${input.targetYear}_${safeMon}.xlsx`,
+    'xlsx',
+  )
+  if (target.canceled || !target.filePath) return result(false, true, 'Excel export canceled.')
+
+  const book = new ExcelJS.Workbook()
+  const sheet = book.addWorksheet(`MSR ${input.monthName}`.slice(0, 31))
+  const wm = input.monthWorksheet
+  const cats = wm.categories
+  const isSales = input.categoryMode === 'sales'
+  const isGross = input.salesMetric === 'gross'
+  const metricLabel = isGross ? 'Gross Sales' : 'Net Sales'
+
+  // Columns: Date, Day, Type, Tgt Sales, Act Sales, Var Sales, Achv%, Tgt CC, Act CC, Tgt APC, Act APC, then 3 cols per category (Tgt, Act, Achv%)
+  const totalCols = 11 + cats.length * 3
+  const colWidths = [13, 8, 9, 16, 16, 15, 11, 11, 11, 13, 13]
+  for (let i = 0; i < cats.length; i += 1) {
+    colWidths.push(13, 13, 10)
+  }
+  sheet.columns = colWidths.map((width) => ({ width }))
+
+  sheet.mergeCells(1, 1, 1, totalCols)
+  sheet.getCell(1, 1).value = `J.CO DONUTS & COFFEE — MONTHLY SALES REPORT (MSR) DAILY CATEGORY & APC BREAKDOWN (${input.monthName.toUpperCase()} ${input.targetYear})`
+  sheet.getCell(1, 1).font = { bold: true, size: 13, color: { argb: 'FFF36C21' } }
+
+  sheet.mergeCells(2, 1, 2, totalCols)
+  sheet.getCell(2, 1).value = `Store: ${input.locationName} (${input.orgLocationRef || 'Store'}) | Period: ${input.monthName} ${input.targetYear} (Q${input.targetQuarter}) | Sales Basis: ${metricLabel} | Category Mode: ${isSales ? 'Sales (₱)' : 'Quantity (PCS / BOXES)'}`
+
+  // Row 4 & 5: Daily Target Reference Block (Weekday vs Weekend/HD)
+  const rRefHdr = 4
+  const refHeaders: Array<string | number> = [
+    'DAILY TARGET BENCHMARK',
+    'DAYS',
+    'SPLIT %',
+    'DAILY TARGET SALES (₱)',
+    'DAILY TARGET CC',
+    'TARGET APC (₱)',
+    '',
+    '',
+    '',
+    '',
+    '',
+  ]
+  for (const c of cats) {
+    refHeaders.push(
+      `${c.categoryName} (${isSales ? '₱' : c.qtyUom})`,
+      `Price ₱${money(c.unitPriceDivisor)}`,
+      'Mix %',
+    )
+  }
+  sheet.getRow(rRefHdr).values = refHeaders
+  sheet.getRow(rRefHdr).font = { bold: true, color: { argb: 'FFFFFFFF' } }
+  sheet.getRow(rRefHdr).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF334155' } }
+
+  const wdRefRow: Array<string | number> = [
+    'WEEKDAY (WD) DAILY TARGET',
+    wm.weekdayDays,
+    pct(wm.weekdaySalesPct, 1),
+    wm.dailyTargetSalesWeekday,
+    Number(wm.dailyCustomerCountWeekday.toFixed(1)),
+    wm.avgPerCheckWeekday,
+    '',
+    '',
+    '',
+    '',
+    '',
+  ]
+  for (const c of cats) {
+    wdRefRow.push(
+      isSales ? c.dailySalesWeekday : Number(c.dailyQtyWeekday.toFixed(1)),
+      isSales ? `${qty(c.dailyQtyWeekday, 1)} ${c.qtyUom}` : `₱${money(c.dailySalesWeekday)}`,
+      pct(c.weekdayMixPct, 1),
+    )
+  }
+  sheet.getRow(5).values = wdRefRow
+  sheet.getRow(5).font = { bold: true }
+  sheet.getCell(5, 4).numFmt = '#,##0.00'
+  sheet.getCell(5, 6).numFmt = '#,##0.00'
+
+  const weRefRow: Array<string | number> = [
+    'WEEKEND / HD (WE/HD) DAILY TARGET',
+    wm.weekendHdDays,
+    pct(wm.weekendHdSalesPct, 1),
+    wm.dailyTargetSalesWeekendHd,
+    Number(wm.dailyCustomerCountWeekendHd.toFixed(1)),
+    wm.avgPerCheckWeekendHd,
+    '',
+    '',
+    '',
+    '',
+    '',
+  ]
+  for (const c of cats) {
+    weRefRow.push(
+      isSales ? c.dailySalesWeekendHd : Number(c.dailyQtyWeekendHd.toFixed(1)),
+      isSales ? `${qty(c.dailyQtyWeekendHd, 1)} ${c.qtyUom}` : `₱${money(c.dailySalesWeekendHd)}`,
+      pct(c.weekendHdMixPct, 1),
+    )
+  }
+  sheet.getRow(6).values = weRefRow
+  sheet.getRow(6).font = { bold: true }
+  sheet.getCell(6, 4).numFmt = '#,##0.00'
+  sheet.getCell(6, 6).numFmt = '#,##0.00'
+
+  // Row 8: Daily Table Header
+  const rHdr = 8
+  const hdrVals: string[] = [
+    'Date',
+    'Day',
+    'Type',
+    'Target Sales (₱)',
+    `Actual ${metricLabel} (₱)`,
+    'Variance (₱)',
+    'Sales Achv %',
+    'Target CC',
+    'Actual CC',
+    'Target APC (₱)',
+    'Actual APC (₱)',
+  ]
+  for (const c of cats) {
+    const unit = isSales ? '₱' : c.qtyUom
+    hdrVals.push(`${c.categoryName} Tgt (${unit})`, `${c.categoryName} Act (${unit})`, `${c.categoryName} Achv %`)
+  }
+  sheet.getRow(rHdr).values = hdrVals
+  sheet.getRow(rHdr).font = { bold: true, color: { argb: 'FFFFFFFF' } }
+  sheet.getRow(rHdr).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F2937' } }
+
+  let rowIdx = 9
+  let totTgtSales = 0
+  let totActSales = 0
+  let totActNetForApc = 0
+  let totTgtCc = 0
+  let totActCc = 0
+  const catTots = new Map<string, { tgt: number; act: number }>()
+  for (const c of cats) {
+    catTots.set(c.categoryCode, { tgt: 0, act: 0 })
+  }
+
+  for (const d of input.dailyRows) {
+    const actSales = isGross ? d.actualGrossSales : d.actualNetSales
+    const varSales = actSales - d.targetNetSales
+    const achvPct = d.targetNetSales > 0 ? (actSales / d.targetNetSales) * 100 : 0
+
+    totTgtSales += d.targetNetSales
+    totActSales += actSales
+    totActNetForApc += d.actualNetSales
+    totTgtCc += d.targetCustomerCount
+    totActCc += d.actualCustomerCount
+
+    const rowVals: Array<string | number> = [
+      d.businessDate,
+      d.dayNameShort,
+      d.holidayName ? `${d.dayTypeLabel} (${d.holidayName})` : d.dayTypeLabel,
+      d.targetNetSales,
+      actSales,
+      varSales,
+      `${achvPct.toFixed(1)}%`,
+      Number(d.targetCustomerCount.toFixed(1)),
+      d.actualCustomerCount,
+      d.targetApc,
+      d.actualApc,
+    ]
+
+    for (const c of cats) {
+      const cell = d.categories[c.categoryCode]
+      const tgtVal = isSales ? (cell?.targetSales ?? 0) : (cell?.targetQty ?? 0)
+      const actVal = isSales
+        ? isGross
+          ? (cell?.actualGrossSales ?? 0)
+          : (cell?.actualNetSales ?? 0)
+        : (cell?.actualQty ?? 0)
+      const catAchv = tgtVal > 0 ? (actVal / tgtVal) * 100 : 0
+      const ct = catTots.get(c.categoryCode)!
+      ct.tgt += tgtVal
+      ct.act += actVal
+
+      rowVals.push(
+        isSales ? tgtVal : Number(tgtVal.toFixed(1)),
+        isSales ? actVal : Number(actVal.toFixed(1)),
+        `${catAchv.toFixed(1)}%`,
+      )
+    }
+
+    sheet.getRow(rowIdx).values = rowVals
+    ;[4, 5, 6, 10, 11].forEach((col) => {
+      sheet.getCell(rowIdx, col).numFmt = '#,##0.00'
+    })
+    if (isSales) {
+      for (let i = 0; i < cats.length; i += 1) {
+        const base = 12 + i * 3
+        sheet.getCell(rowIdx, base).numFmt = '#,##0.00'
+        sheet.getCell(rowIdx, base + 1).numFmt = '#,##0.00'
+      }
+    }
+    rowIdx += 1
+  }
+
+  // Footer Total Row
+  const totVar = totActSales - totTgtSales
+  const totAchv = totTgtSales > 0 ? (totActSales / totTgtSales) * 100 : 0
+  const totActApc = totActCc > 0 ? totActNetForApc / totActCc : 0
+  const totTgtApc = totTgtCc > 0 ? totTgtSales / totTgtCc : wm.avgPerCheckWeekday
+
+  const totRowVals: Array<string | number> = [
+    `MONTH TOTAL (${input.monthName.toUpperCase()})`,
+    `${input.dailyRows.length}d`,
+    `${wm.weekdayDays}WD / ${wm.weekendHdDays}WE`,
+    totTgtSales,
+    totActSales,
+    totVar,
+    `${totAchv.toFixed(1)}%`,
+    Math.round(totTgtCc),
+    Math.round(totActCc),
+    totTgtApc,
+    totActApc,
+  ]
+  for (const c of cats) {
+    const ct = catTots.get(c.categoryCode)!
+    const cAchv = ct.tgt > 0 ? (ct.act / ct.tgt) * 100 : 0
+    totRowVals.push(
+      isSales ? ct.tgt : Math.round(ct.tgt),
+      isSales ? ct.act : Math.round(ct.act),
+      `${cAchv.toFixed(1)}%`,
+    )
+  }
+  sheet.getRow(rowIdx).values = totRowVals
+  sheet.getRow(rowIdx).font = { bold: true }
+  ;[4, 5, 6, 10, 11].forEach((col) => {
+    sheet.getCell(rowIdx, col).numFmt = '#,##0.00'
+  })
+
+  await book.xlsx.writeFile(target.filePath)
+  return result(true, false, 'Sales Target MSR Excel exported successfully.', target.filePath)
+}
+
+export async function exportSalesTargetMsrPdf(
+  input: SalesTargetMsrExportInput,
+  parent?: BrowserWindow,
+): Promise<SalesTargetExportResult> {
+  const safeLoc = (input.locationName || 'Store').replace(/[^a-zA-Z0-9_-]/g, '_')
+  const safeMon = (input.monthName || `M${input.targetMonth}`).replace(/[^a-zA-Z0-9_-]/g, '_')
+  const target = await save(
+    parent,
+    'Export MSR Daily Breakdown PDF',
+    `Sales_Target_MSR_${safeLoc}_${input.targetYear}_${safeMon}.pdf`,
+    'pdf',
+  )
+  if (target.canceled || !target.filePath) return result(false, true, 'PDF export canceled.')
+
+  const wm = input.monthWorksheet
+  const cats = wm.categories
+  const isSales = input.categoryMode === 'sales'
+  const isGross = input.salesMetric === 'gross'
+  const metricLabel = isGross ? 'Gross' : 'Net'
+
+  let totTgtSales = 0
+  let totActSales = 0
+  let totActNetForApc = 0
+  let totTgtCc = 0
+  let totActCc = 0
+  const catTots = new Map<string, { tgt: number; act: number }>()
+  for (const c of cats) {
+    catTots.set(c.categoryCode, { tgt: 0, act: 0 })
+  }
+
+  const dailyHtmlRows = input.dailyRows
+    .map((d) => {
+      const actSales = isGross ? d.actualGrossSales : d.actualNetSales
+      const achv = d.targetNetSales > 0 ? (actSales / d.targetNetSales) * 100 : 0
+      totTgtSales += d.targetNetSales
+      totActSales += actSales
+      totActNetForApc += d.actualNetSales
+      totTgtCc += d.targetCustomerCount
+      totActCc += d.actualCustomerCount
+
+      const catCellsHtml = cats
+        .map((c) => {
+          const cell = d.categories[c.categoryCode]
+          const tgtVal = isSales ? (cell?.targetSales ?? 0) : (cell?.targetQty ?? 0)
+          const actVal = isSales
+            ? isGross
+              ? (cell?.actualGrossSales ?? 0)
+              : (cell?.actualNetSales ?? 0)
+            : (cell?.actualQty ?? 0)
+          const ct = catTots.get(c.categoryCode)!
+          ct.tgt += tgtVal
+          ct.act += actVal
+          return `<td class="num">${isSales ? money(tgtVal) : qty(tgtVal, 1)}</td><td class="num"><strong>${isSales ? money(actVal) : qty(actVal, 1)}</strong></td>`
+        })
+        .join('')
+
+      return `<tr class="${d.isWeekendOrHd ? 'we' : ''}">
+        <td>${d.businessDate.slice(5)} (${d.dayNameShort})</td>
+        <td class="center">${d.dayTypeLabel}</td>
+        <td class="num">₱${money(d.targetNetSales)}</td>
+        <td class="num"><strong>₱${money(actSales)}</strong></td>
+        <td class="center">${achv.toFixed(0)}%</td>
+        <td class="num">${qty(d.targetCustomerCount, 0)}</td>
+        <td class="num"><strong>${qty(d.actualCustomerCount, 0)}</strong></td>
+        <td class="num">₱${money(d.actualApc)}</td>
+        ${catCellsHtml}
+      </tr>`
+    })
+    .join('')
+
+  const totAchv = totTgtSales > 0 ? (totActSales / totTgtSales) * 100 : 0
+  const totActApc = totActCc > 0 ? totActNetForApc / totActCc : 0
+
+  const html = `<!doctype html>
+  <style>
+    @page { size: A4 landscape; margin: 5mm; }
+    body { font: 7px Arial, sans-serif; color: #111827; }
+    h1 { color: #f36c21; font-size: 12px; margin: 0 0 2px; }
+    p { margin: 0 0 5px; color: #4b5563; font-size: 7.5px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 5px; }
+    th, td { padding: 2px 3px; border: 1px solid #d1d5db; }
+    th { background: #1f2937; color: #fff; text-align: center; }
+    td.num { text-align: right; }
+    td.center { text-align: center; }
+    tr.we td { background: #fffbeb; }
+    tr.tot td { background: #fff2e5; font-weight: bold; }
+  </style>
+  <h1>MONTHLY SALES REPORT (MSR) DAILY CATEGORY &amp; APC BREAKDOWN — ${input.monthName.toUpperCase()} ${input.targetYear}</h1>
+  <p>Store: <strong>${input.locationName} (${input.orgLocationRef || 'Store'})</strong> | Basis: <strong>${metricLabel} Sales</strong> | Categories: <strong>${isSales ? 'Sales (₱)' : 'Quantity (PCS / BOXES)'}</strong> | Daily Target WD: <strong>₱${money(wm.dailyTargetSalesWeekday)} (${qty(wm.dailyCustomerCountWeekday, 0)} CC @ ₱${money(wm.avgPerCheckWeekday)})</strong> | Daily Target WE/HD: <strong>₱${money(wm.dailyTargetSalesWeekendHd)} (${qty(wm.dailyCustomerCountWeekendHd, 0)} CC @ ₱${money(wm.avgPerCheckWeekendHd)})</strong></p>
+  <table>
+    <tr>
+      <th rowspan="2">Date</th>
+      <th rowspan="2">Type</th>
+      <th colspan="3">Store Daily Sales (₱)</th>
+      <th colspan="3">Customer Count &amp; APC</th>
+      ${cats.map((c) => `<th colspan="2">${c.categoryName} (${isSales ? '₱' : c.qtyUom})</th>`).join('')}
+    </tr>
+    <tr>
+      <th>Tgt</th>
+      <th>Act</th>
+      <th>%</th>
+      <th>Tgt CC</th>
+      <th>Act CC</th>
+      <th>Act APC</th>
+      ${cats.map(() => `<th>Tgt</th><th>Act</th>`).join('')}
+    </tr>
+    ${dailyHtmlRows}
+    <tr class="tot">
+      <td>MONTH TOTAL</td>
+      <td class="center">${input.dailyRows.length}d</td>
+      <td class="num">₱${money(totTgtSales)}</td>
+      <td class="num">₱${money(totActSales)}</td>
+      <td class="center">${totAchv.toFixed(1)}%</td>
+      <td class="num">${qty(totTgtCc, 0)}</td>
+      <td class="num">${qty(totActCc, 0)}</td>
+      <td class="num">₱${money(totActApc)}</td>
+      ${cats
+        .map((c) => {
+          const ct = catTots.get(c.categoryCode)!
+          return `<td class="num">${isSales ? money(ct.tgt) : qty(ct.tgt, 0)}</td><td class="num">${isSales ? money(ct.act) : qty(ct.act, 0)}</td>`
+        })
+        .join('')}
+    </tr>
+  </table>`
+
+  await renderHtmlToPdf(html, target.filePath)
+  return result(true, false, 'Sales Target MSR PDF exported successfully.', target.filePath)
+}
+
+export interface SalesTargetPivotMetrics {
+  qty: number
+  grossAmount: number
+  itemDiscount: number
+  netSales: number
+}
+
+export interface SalesTargetPivotedItemRow {
+  itemNumber: string
+  itemName: string
+  bySalesType: Record<string, SalesTargetPivotMetrics>
+  rowTotal: SalesTargetPivotMetrics
+}
+
+export interface SalesTargetSalesPivotExportInput {
+  locationName: string
+  orgLocationRef?: string
+  dateFrom: string
+  dateTo: string
+  selectedSalesTypeFilter?: string
+  visibleSalesTypes: string[]
+  pivotedRows: SalesTargetPivotedItemRow[]
+  columnTotals: Record<string, SalesTargetPivotMetrics>
+  grandTotal: SalesTargetPivotMetrics
+}
+
+const emptyPivotMetrics: SalesTargetPivotMetrics = {
+  qty: 0,
+  grossAmount: 0,
+  itemDiscount: 0,
+  netSales: 0,
+}
+
+function escapeHtml(val: string): string {
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+export async function exportSalesTargetSalesPivotExcel(
+  input: SalesTargetSalesPivotExportInput,
+  parent?: BrowserWindow,
+): Promise<SalesTargetExportResult> {
+  if (input.pivotedRows.length === 0) {
+    return result(false, false, 'There are no Menu Item by Sales Type records to export.')
+  }
+
+  const safeLoc = input.locationName.replace(/[^a-zA-Z0-9_-]/g, '_')
+  const target = await save(
+    parent,
+    'Export Sales Pivot Matrix Excel',
+    `MenuItem_BySalesType_${safeLoc}_${input.dateFrom}_to_${input.dateTo}.xlsx`,
+    'xlsx',
+  )
+  if (target.canceled || !target.filePath) return result(false, true, 'Excel export canceled.')
+
+  const book = new ExcelJS.Workbook()
+  book.creator = 'Oracle Reporting Tool Desktop'
+  const ws = book.addWorksheet('Pivot by Sales Type', {
+    views: [{ state: 'frozen', xSplit: 2, ySplit: 5 }],
+  })
+
+  const salesTypes = input.visibleSalesTypes
+  const totalCols = 2 + (salesTypes.length + 1) * 4
+
+  ws.columns = [
+    { width: 15 },
+    { width: 36 },
+    ...Array.from({ length: salesTypes.length + 1 }, () => [
+      { width: 11 },
+      { width: 15 },
+      { width: 13 },
+      { width: 15 },
+    ]).flat(),
+  ]
+
+  const lastColLetter = ws.getColumn(totalCols).letter
+
+  ws.mergeCells(`A1:${lastColLetter}1`)
+  ws.getCell('A1').value = 'MENU ITEM BY SALES TYPE — PIVOT MATRIX'
+  ws.getCell('A1').font = { bold: true, size: 13, color: { argb: 'FFF36C21' } }
+
+  ws.mergeCells(`A2:${lastColLetter}2`)
+  ws.getCell('A2').value = `Store: ${input.locationName} (${input.orgLocationRef || 'Store'})   |   Period: ${input.dateFrom} to ${input.dateTo}   |   Sales Type Filter: ${input.selectedSalesTypeFilter || 'All Sales Types'}`
+  ws.getCell('A2').font = { size: 10, color: { argb: 'FF4B5563' } }
+
+  // Tier 1 Header (Row 4) & Tier 2 Header (Row 5)
+  const tier1: (string | number)[] = ['Item Number', 'Item Name']
+  const tier2: (string | number)[] = ['', '']
+  for (const st of salesTypes) {
+    tier1.push(st, '', '', '')
+    tier2.push('Qty', 'Amt Total', 'Discount', 'Net Sales')
+  }
+  tier1.push('TOTAL', '', '', '')
+  tier2.push('Qty', 'Amt Total', 'Discount', 'Net Sales')
+
+  const r4 = ws.getRow(4)
+  r4.values = tier1
+  const r5 = ws.getRow(5)
+  r5.values = tier2
+
+  ws.mergeCells('A4:A5')
+  ws.mergeCells('B4:B5')
+  let colCursor = 3
+  for (let i = 0; i <= salesTypes.length; i += 1) {
+    const startCol = ws.getColumn(colCursor).letter
+    const endCol = ws.getColumn(colCursor + 3).letter
+    ws.mergeCells(`${startCol}4:${endCol}4`)
+    colCursor += 4
+  }
+
+  for (const hdrRow of [r4, r5]) {
+    hdrRow.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 }
+    hdrRow.alignment = { horizontal: 'center', vertical: 'middle' }
+    hdrRow.eachCell((cell, colNumber) => {
+      const isTotalGroup = colNumber > totalCols - 4
+      cell.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: isTotalGroup ? 'FFF36C21' : 'FF1F2937' },
+      }
+      cell.border = {
+        top: { style: 'thin', color: { argb: 'FF374151' } },
+        left: { style: 'thin', color: { argb: 'FF374151' } },
+        bottom: { style: 'thin', color: { argb: 'FF374151' } },
+        right: { style: 'thin', color: { argb: 'FF374151' } },
+      }
+    })
+  }
+
+  // Body rows
+  let rowIdx = 6
+  for (const item of input.pivotedRows) {
+    const vals: (string | number)[] = [item.itemNumber, item.itemName]
+    for (const st of salesTypes) {
+      const m = item.bySalesType[st] ?? emptyPivotMetrics
+      vals.push(m.qty, m.grossAmount, m.itemDiscount, m.netSales)
+    }
+    vals.push(
+      item.rowTotal.qty,
+      item.rowTotal.grossAmount,
+      item.rowTotal.itemDiscount,
+      item.rowTotal.netSales,
+    )
+    const row = ws.getRow(rowIdx)
+    row.values = vals
+    row.eachCell((cell, colNumber) => {
+      if (colNumber >= 3) {
+        const offset = (colNumber - 3) % 4
+        cell.numFmt = offset === 0 ? '#,##0.##' : '#,##0.00'
+        cell.alignment = { horizontal: 'right' }
+        if (colNumber > totalCols - 4) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF7ED' } }
+          if (offset === 3) cell.font = { bold: true }
+        }
+      }
+      cell.border = {
+        top: { style: 'thin', color: { argb: 'FFE5E7EB' } },
+        left: { style: 'thin', color: { argb: 'FFE5E7EB' } },
+        bottom: { style: 'thin', color: { argb: 'FFE5E7EB' } },
+        right: { style: 'thin', color: { argb: 'FFE5E7EB' } },
+      }
+    })
+    rowIdx += 1
+  }
+
+  // Grand Total row
+  const totVals: (string | number)[] = ['TOTAL', `${input.pivotedRows.length} Item(s)`]
+  for (const st of salesTypes) {
+    const m = input.columnTotals[st] ?? emptyPivotMetrics
+    totVals.push(m.qty, m.grossAmount, m.itemDiscount, m.netSales)
+  }
+  totVals.push(
+    input.grandTotal.qty,
+    input.grandTotal.grossAmount,
+    input.grandTotal.itemDiscount,
+    input.grandTotal.netSales,
+  )
+  const totRow = ws.getRow(rowIdx)
+  totRow.values = totVals
+  totRow.font = { bold: true }
+  totRow.eachCell((cell, colNumber) => {
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF2E5' } }
+    if (colNumber >= 3) {
+      const offset = (colNumber - 3) % 4
+      cell.numFmt = offset === 0 ? '#,##0.##' : '#,##0.00'
+      cell.alignment = { horizontal: 'right' }
+    }
+    cell.border = {
+      top: { style: 'medium', color: { argb: 'FFF36C21' } },
+      left: { style: 'thin', color: { argb: 'FFD1D5DB' } },
+      bottom: { style: 'medium', color: { argb: 'FFF36C21' } },
+      right: { style: 'thin', color: { argb: 'FFD1D5DB' } },
+    }
+  })
+
+  await book.xlsx.writeFile(target.filePath)
+  return result(true, false, 'Menu Item by Sales Type Excel exported successfully.', target.filePath)
+}
+
+export async function exportSalesTargetSalesPivotPdf(
+  input: SalesTargetSalesPivotExportInput,
+  parent?: BrowserWindow,
+): Promise<SalesTargetExportResult> {
+  if (input.pivotedRows.length === 0) {
+    return result(false, false, 'There are no Menu Item by Sales Type records to export.')
+  }
+
+  const safeLoc = input.locationName.replace(/[^a-zA-Z0-9_-]/g, '_')
+  const target = await save(
+    parent,
+    'Export Sales Pivot Matrix PDF',
+    `MenuItem_BySalesType_${safeLoc}_${input.dateFrom}_to_${input.dateTo}.pdf`,
+    'pdf',
+  )
+  if (target.canceled || !target.filePath) return result(false, true, 'PDF export canceled.')
+
+  const salesTypes = input.visibleSalesTypes
+  const renderMetricTds = (m: SalesTargetPivotMetrics | undefined, isTotal = false) => {
+    const v = m ?? emptyPivotMetrics
+    const cls = isTotal ? 'num totcol' : 'num'
+    return `<td class="${cls}">${qty(v.qty, 2)}</td><td class="${cls}">${money(v.grossAmount)}</td><td class="${cls}">${money(v.itemDiscount)}</td><td class="${cls}"><strong>${money(v.netSales)}</strong></td>`
+  }
+
+  const bodyHtml = input.pivotedRows
+    .map(
+      (item) => `<tr>
+        <td class="code">${escapeHtml(item.itemNumber)}</td>
+        <td>${escapeHtml(item.itemName)}</td>
+        ${salesTypes.map((st) => renderMetricTds(item.bySalesType[st])).join('')}
+        ${renderMetricTds(item.rowTotal, true)}
+      </tr>`,
+    )
+    .join('')
+
+  const html = `<!doctype html>
+  <style>
+    @page { size: A4 landscape; margin: 5mm; }
+    body { font: 7px Arial, sans-serif; color: #111827; }
+    h1 { color: #f36c21; font-size: 12px; margin: 0 0 2px; }
+    p { margin: 0 0 5px; color: #4b5563; font-size: 7.5px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 2px 3px; border: 1px solid #d1d5db; }
+    th { background: #1f2937; color: #fff; text-align: center; }
+    th.tothdr { background: #f36c21; }
+    td.code { font-weight: bold; white-space: nowrap; }
+    td.num { text-align: right; white-space: nowrap; }
+    td.totcol { background: #fff7ed; }
+    tr.tot td { background: #fff2e5; font-weight: bold; }
+  </style>
+  <h1>MENU ITEM BY SALES TYPE — PIVOT MATRIX</h1>
+  <p>Store: <strong>${escapeHtml(input.locationName)} (${escapeHtml(input.orgLocationRef || 'Store')})</strong> | Period: <strong>${escapeHtml(input.dateFrom)} to ${escapeHtml(input.dateTo)}</strong> | Filter: <strong>${escapeHtml(input.selectedSalesTypeFilter || 'All Sales Types')}</strong> | Total Qty: <strong>${qty(input.grandTotal.qty, 2)}</strong> | Gross: <strong>₱${money(input.grandTotal.grossAmount)}</strong> | Discount: <strong>₱${money(input.grandTotal.itemDiscount)}</strong> | Net Sales: <strong>₱${money(input.grandTotal.netSales)}</strong></p>
+  <table>
+    <thead>
+      <tr>
+        <th rowspan="2">Item #</th>
+        <th rowspan="2">Item Name</th>
+        ${salesTypes.map((st) => `<th colspan="4">${escapeHtml(st)}</th>`).join('')}
+        <th colspan="4" class="tothdr">TOTAL</th>
+      </tr>
+      <tr>
+        ${salesTypes.map(() => `<th>Qty</th><th>Amt Total</th><th>Disc</th><th>Net</th>`).join('')}
+        <th class="tothdr">Qty</th><th class="tothdr">Amt Total</th><th class="tothdr">Disc</th><th class="tothdr">Net</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${bodyHtml}
+      <tr class="tot">
+        <td>TOTAL</td>
+        <td>${input.pivotedRows.length} Item(s)</td>
+        ${salesTypes.map((st) => renderMetricTds(input.columnTotals[st])).join('')}
+        ${renderMetricTds(input.grandTotal, true)}
+      </tr>
+    </tbody>
+  </table>`
+
+  await renderHtmlToPdf(html, target.filePath)
+  return result(true, false, 'Menu Item by Sales Type PDF exported successfully.', target.filePath)
 }

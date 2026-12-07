@@ -57,7 +57,7 @@ function getPageTitle(page: Page): string {
       return 'Menu Item'
 
     case 'sales-target':
-      return 'Sales Target'
+      return 'DSR'
 
     case 'pos-journal':
       return 'POS Journal'
