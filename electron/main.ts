@@ -129,7 +129,7 @@ function createWindow() {
   if (app.isPackaged) {
     void mainWindow.loadFile(path.join(__dirname, '../dist/index.html'))
   } else {
-    void mainWindow.loadURL('http://localhost:5173')
+    void mainWindow.loadURL('http://localhost:5172')
   }
 }
 ipcMain.handle('app:get-version', () => {

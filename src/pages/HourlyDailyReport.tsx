@@ -4,6 +4,7 @@ import {
 import {
   Fragment,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -76,6 +77,23 @@ function normalizeHourRange(value: string) {
     .toUpperCase()
     .replace(/NN/g, 'PM')
     .replace(/[\s–—-]+/g, '')
+}
+
+function getHourRangeOrder(value: string) {
+  const startTime = value
+    .trim()
+    .toUpperCase()
+    .replace(/NN/g, 'PM')
+    .split(/\s*[–—-]\s*/)[0]
+  const match = startTime?.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/)
+
+  if (!match) return Number.MAX_SAFE_INTEGER
+
+  const hour = Number(match[1])
+  const minute = Number(match[2])
+  if (hour < 1 || hour > 12 || minute > 59) return Number.MAX_SAFE_INTEGER
+
+  return ((hour % 12) + (match[3] === 'PM' ? 12 : 0)) * 60 + minute
 }
 
 function HourlyPosComparison({ report }: HourlyDailyReportProps) {
@@ -226,16 +244,20 @@ function addQuantities(
 }
 
 export function HourlyProductionSummary({ reports }: { reports: HourlyDailyReportData[] }) {
-  const firstReport = reports[0]!
-  const lastReport = reports[reports.length - 1]!
-  const dateRange = reports.length === 1
+  const orderedReports = useMemo(
+    () => [...reports].sort((first, second) => first.businessDate.localeCompare(second.businessDate)),
+    [reports],
+  )
+  const firstReport = orderedReports[0]!
+  const lastReport = orderedReports[orderedReports.length - 1]!
+  const dateRange = orderedReports.length === 1
     ? firstReport.businessDate
     : `${firstReport.businessDate} – ${lastReport.businessDate}`
-  const storageDate = reports.length === 1
+  const storageDate = orderedReports.length === 1
     ? firstReport.businessDate
     : `${firstReport.businessDate}..${lastReport.businessDate}`
   const storageKey = `hourly-sales-summary:${firstReport.locationName}:${storageDate}`
-  const [storedInputs, setStoredInputs] = useState(() => readManualSummaryInputs(storageKey, reports))
+  const [storedInputs, setStoredInputs] = useState(() => readManualSummaryInputs(storageKey, orderedReports))
   const [loadedStorageKey, setLoadedStorageKey] = useState<string | null>(null)
   const databaseLoaded = loadedStorageKey === storageKey
   const [inputsEdited, setInputsEdited] = useState(false)
@@ -257,7 +279,7 @@ export function HourlyProductionSummary({ reports }: { reports: HourlyDailyRepor
         setStoredInputs({ values, error: '' })
         try { window.localStorage.setItem(storageKey, JSON.stringify(values)) } catch { /* database remains the saved copy */ }
       } else {
-        const legacy = readManualSummaryInputs(storageKey, reports)
+        const legacy = readManualSummaryInputs(storageKey, orderedReports)
         setStoredInputs(legacy)
         const hasLegacyValues = Object.values(legacy.values).some((parts) => parts.ring !== '' || parts.shell !== '')
         if (hasLegacyValues) {
@@ -282,7 +304,7 @@ export function HourlyProductionSummary({ reports }: { reports: HourlyDailyRepor
       }
     })
     return () => { active = false }
-  }, [firstReport.businessDate, firstReport.locationName, lastReport.businessDate, reports, storageKey])
+  }, [firstReport.businessDate, firstReport.locationName, lastReport.businessDate, orderedReports, storageKey])
 
   useEffect(() => {
     if (!databaseLoaded || !inputsEdited) return
@@ -305,7 +327,7 @@ export function HourlyProductionSummary({ reports }: { reports: HourlyDailyRepor
     }, 450)
     return () => window.clearTimeout(timer)
   }, [databaseLoaded, firstReport.businessDate, firstReport.locationName, inputsEdited, lastReport.businessDate, manualInputs, storageKey])
-  const rangeSummary = reports.reduce((total, report) => ({
+  const rangeSummary = orderedReports.reduce((total, report) => ({
     produced: addQuantities(total.produced, report.summary.produced),
     received: addQuantities(total.received, report.summary.received),
     sold: addQuantities(total.sold, report.summary.sold),
@@ -351,13 +373,13 @@ export function HourlyProductionSummary({ reports }: { reports: HourlyDailyRepor
     ...firstReport,
     businessDate: dateRange,
     summary: rangeSummary,
-    posSales: reports.flatMap((dailyReport) => dailyReport.posSales ?? []),
-    posWaste: reports.reduce((total, dailyReport) => ({
+    posSales: orderedReports.flatMap((dailyReport) => dailyReport.posSales ?? []),
+    posWaste: orderedReports.reduce((total, dailyReport) => ({
       ring: total.ring + (dailyReport.posWaste?.ring ?? 0),
       shell: total.shell + (dailyReport.posWaste?.shell ?? 0),
       jpops: total.jpops + (dailyReport.posWaste?.jpops ?? 0),
     }), { ring: 0, shell: 0, jpops: 0 }),
-    posFoc: reports.reduce((total, dailyReport) => ({
+    posFoc: orderedReports.reduce((total, dailyReport) => ({
       ring: total.ring + (dailyReport.posFoc?.ring ?? 0),
       shell: total.shell + (dailyReport.posFoc?.shell ?? 0),
       jpops: total.jpops + (dailyReport.posFoc?.jpops ?? 0),
@@ -404,7 +426,7 @@ export function HourlyProductionSummary({ reports }: { reports: HourlyDailyRepor
   }
 
   const { summary } = report
-  const batchResult = reports.reduce((total, dailyReport) => total + dailyBatchOutput(dailyReport), 0)
+  const batchResult = orderedReports.reduce((total, dailyReport) => total + dailyBatchOutput(dailyReport), 0)
   const posSales = report.posSales ?? []
   const posJclubSold = posSales.reduce((total, row) => total + row.jclubSold, 0)
   const posJpopsSold = posSales.reduce((total, row) => total + row.jpopsSold, 0)
@@ -705,7 +727,7 @@ export function HourlyProductionSummary({ reports }: { reports: HourlyDailyRepor
       </div>
       </section>
       <HourlyPosReport
-        reports={reports}
+        reports={orderedReports}
         allocation={{
           sold: summary.netProducedSales.total ?? 0,
           foc: focRing + focShell,
@@ -732,7 +754,8 @@ export function HourlyPosReport({
   reports: HourlyDailyReportData[]
   allocation: HourlyPercentageAllocation
 }) {
-  const productionTotals = reports.reduce((total, report) => ({
+  const orderedReports = [...reports].sort((first, second) => first.businessDate.localeCompare(second.businessDate))
+  const productionTotals = orderedReports.reduce((total, report) => ({
     producedRing: total.producedRing + report.summary.produced.ring,
     producedShell: total.producedShell + report.summary.produced.shell,
     producedJpops: total.producedJpops + report.summary.produced.jpops,
@@ -759,12 +782,16 @@ export function HourlyPosReport({
     posWasteShell: 0,
     posWasteJpops: 0,
   })
-  const posSales = reports.flatMap((report) =>
+  const posSales = orderedReports.flatMap((report) =>
     (report.posSales ?? []).map((sale, index) => ({
       ...sale,
       businessDate: report.businessDate,
       rowKey: `${report.businessDate}-${sale.hourRange}-${index}`,
     })),
+  ).sort((first, second) =>
+    first.businessDate.localeCompare(second.businessDate) ||
+    getHourRangeOrder(first.hourRange) - getHourRangeOrder(second.hourRange) ||
+    first.hourRange.localeCompare(second.hourRange, undefined, { numeric: true }),
   )
   const posSalesTotals = posSales.reduce((total, row) => ({
     ring: total.ring + row.ringSold,
@@ -773,12 +800,12 @@ export function HourlyPosReport({
     jclub: total.jclub + row.jclubSold,
   }), { ring: 0, shell: 0, jpops: 0, jclub: 0 })
   const posWasteJpops = roundAwayFromZero(productionTotals.posWasteJpops * 24 * 7 / 35)
-  const dateRange = reports.length === 0
+  const dateRange = orderedReports.length === 0
     ? ''
-    : reports.length === 1
-      ? reports[0].businessDate
-      : `${reports[0].businessDate} – ${reports[reports.length - 1].businessDate}`
-  const productionReceivedRows = reports.flatMap((report) => {
+    : orderedReports.length === 1
+      ? orderedReports[0].businessDate
+      : `${orderedReports[0].businessDate} – ${orderedReports[orderedReports.length - 1].businessDate}`
+  const productionReceivedRows = orderedReports.flatMap((report) => {
     const rows: {
       key: string
       dateTime: string
@@ -820,7 +847,7 @@ export function HourlyPosReport({
         <div className="hourly-production-pos-heading">
           <div>
             <h2>POS &amp; waste report</h2>
-            <span>{reports[0]?.locationName}</span>
+            <span>{orderedReports[0]?.locationName}</span>
           </div>
           <span>{dateRange}</span>
         </div>

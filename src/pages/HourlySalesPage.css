@@ -206,24 +206,48 @@
   outline: 2px solid #b7593020;
 }
 
+.hourly-entry-jpops-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px;
+}
+
+.hourly-entry-convert {
+  min-height: 38px;
+  padding: 0 8px;
+  border: 1px solid #e2ddd5;
+  border-radius: 4px;
+  background: #f8f6f2;
+  color: #514b44;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.hourly-entry-convert:hover:not(:disabled) {
+  border-color: #d3b6a7;
+  background: #fff5f1;
+  color: #8d3d1d;
+}
+
+.hourly-entry-convert:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 .hourly-entry-quantity-group {
   display: grid;
   grid-column: 1 / -1;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
+}
+
+.hourly-entry-jpops-quantity {
+  grid-column: span 2;
 }
 
 .hourly-entry-remarks {
   grid-column: 1 / -1;
-}
-
-.hourly-entry-empty {
-  padding: 18px 12px;
-  border: 1px dashed #e2ddd5;
-  border-radius: 5px;
-  color: #807970;
-  font-size: 12px;
-  text-align: center;
 }
 
 .hourly-sales-toolbar {
@@ -261,23 +285,9 @@
   box-shadow: 0 1px 3px #2820161c;
 }
 
-.hourly-sales-location {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  text-align: right;
-}
-
-.hourly-sales-location span,
 .hourly-sales-summary span {
   color: #807970;
   font-size: 11px;
-}
-
-.hourly-sales-location strong {
-  color: #37322d;
-  font-size: 13px;
-  font-weight: 650;
 }
 
 .hourly-sales-summary {
@@ -386,12 +396,11 @@
 .hourly-sales-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 12px;
   padding: 14px 18px;
 }
 
-.hourly-sales-add,
 .hourly-sales-save {
   display: inline-flex;
   align-items: center;
@@ -402,16 +411,6 @@
   border-radius: 4px;
   font-size: 12px;
   font-weight: 650;
-}
-
-.hourly-sales-add {
-  border: 1px solid #e2ddd5;
-  background: #fff;
-  color: #514b44;
-}
-
-.hourly-sales-add:hover {
-  background: #f8f6f2;
 }
 
 .hourly-sales-save {
@@ -463,10 +462,6 @@
     flex-direction: column;
   }
 
-  .hourly-sales-location {
-    text-align: left;
-  }
-
   .hourly-sales-summary {
     flex-wrap: wrap;
     gap: 16px 28px;
@@ -486,6 +481,10 @@
   .hourly-entry-quantity-group,
   .hourly-entry-remarks {
     grid-column: 1;
+  }
+
+  .hourly-entry-quantity-group {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

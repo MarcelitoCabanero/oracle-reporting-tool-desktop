@@ -9,7 +9,6 @@ import {
   CalendarDays,
   ClipboardList,
   Clock3,
-  Plus,
   RefreshCw,
   Save,
   Trash2,
@@ -42,8 +41,8 @@ type EntryField = keyof Omit<EntryDraft, 'id'>
 
 const entryFieldOrder: EntryField[] = [
   'time',
-  'shellQty',
   'ringQty',
+  'shellQty',
   'jpopsQty',
   'remarks',
 ]
@@ -140,7 +139,7 @@ function HourlyEntryForm({
   const [message, setMessage] = useState('')
   const [messageType, setMessageType] = useState<'success' | 'error'>('success')
   const fieldRefs = useRef(new Map<string, HTMLInputElement | HTMLSelectElement>())
-  const addButtonRef = useRef<HTMLButtonElement>(null)
+  const saveButtonRef = useRef<HTMLButtonElement>(null)
 
   const rows = kind === 'produce' ? produceRows : kind === 'waste' ? wasteRows : transferRows
   const setRows = kind === 'produce' ? setProduceRows : kind === 'waste' ? setWasteRows : setTransferRows
@@ -162,7 +161,6 @@ function HourlyEntryForm({
   }
 
   function focusNextField(rowId: string, field: EntryField) {
-    const rowIndex = rows.findIndex((row) => row.id === rowId)
     const fieldIndex = entryFieldOrder.indexOf(field)
     const nextField = entryFieldOrder[fieldIndex + 1]
 
@@ -171,16 +169,10 @@ function HourlyEntryForm({
       return
     }
 
-    const nextRow = rows[rowIndex + 1]
-    if (nextRow) {
-      fieldRefs.current.get(`${nextRow.id}:time`)?.focus()
-      return
-    }
-
-    addButtonRef.current?.focus()
+    saveButtonRef.current?.focus()
   }
 
-  function normalizeJpopsQuantity(id: string, value: string) {
+  function convertJpopsQuantity(id: string, value: string) {
     const enteredQuantity = Number(value)
     if (!Number.isFinite(enteredQuantity) || enteredQuantity < 0) {
       return
@@ -188,16 +180,6 @@ function HourlyEntryForm({
 
     const conversionFactor = kind === 'produce' ? (56 * 7) / 35 : (24 * 7) / 35
     updateRow(id, 'jpopsQty', String(Math.round(enteredQuantity * conversionFactor)))
-  }
-
-  function addRow() {
-    setRows((currentRows) => [...currentRows, createDraft()])
-    setMessage('')
-  }
-
-  function removeRow(id: string) {
-    setRows((currentRows) => currentRows.filter((row) => row.id !== id))
-    setMessage('')
   }
 
   function changeKind(nextKind: EntryKind) {
@@ -212,12 +194,6 @@ function HourlyEntryForm({
     if (!businessDate) {
       setMessageType('error')
       setMessage('Choose a transaction date before saving.')
-      return
-    }
-
-    if (rows.length === 0) {
-      setMessageType('error')
-      setMessage('Add at least one entry before saving.')
       return
     }
 
@@ -339,10 +315,6 @@ function HourlyEntryForm({
             </button>
           </div>
 
-          <div className="hourly-sales-location">
-            <span>Location</span>
-            <strong>{user?.locationName || 'Location unavailable'}</strong>
-          </div>
         </div>
 
         <form onSubmit={handleSubmit} noValidate>
@@ -352,12 +324,12 @@ function HourlyEntryForm({
               <strong>{rows.length}</strong>
             </div>
             <div>
-              <span>Shell qty</span>
-              <strong>{shellQuantity.toLocaleString()}</strong>
-            </div>
-            <div>
               <span>Ring qty</span>
               <strong>{ringQuantity.toLocaleString()}</strong>
+            </div>
+            <div>
+              <span>Shell qty</span>
+              <strong>{shellQuantity.toLocaleString()}</strong>
             </div>
             <div>
               <span>JPops qty</span>
@@ -374,15 +346,6 @@ function HourlyEntryForm({
               <section className="hourly-entry-card" key={row.id} aria-label={`Entry ${index + 1}`}>
                 <header className="hourly-entry-card-heading">
                   <strong>Entry {index + 1}</strong>
-                  <button
-                    className="hourly-sales-icon-button"
-                    type="button"
-                    onClick={() => removeRow(row.id)}
-                    aria-label={`Remove entry ${index + 1}`}
-                    title="Remove entry"
-                  >
-                    <Trash2 size={16} aria-hidden="true" />
-                  </button>
                 </header>
 
                 <div className="hourly-entry-fields">
@@ -428,12 +391,11 @@ function HourlyEntryForm({
 
                   <div className="hourly-entry-quantity-group">
                     {([
-                      ['shellQty', 'Shell quantity'],
                       ['ringQty', 'Ring quantity'],
+                      ['shellQty', 'Shell quantity'],
                       ['jpopsQty', 'JPops quantity'],
-                    ] as const).map(([field, label]) => (
-                      <div className="hourly-entry-field hourly-entry-quantity" key={field}>
-                        <label htmlFor={`${row.id}-${field}`}>{label}</label>
+                    ] as const).map(([field, label]) => {
+                      const quantityInput = (
                         <input
                           id={`${row.id}-${field}`}
                           aria-label={`Entry ${index + 1} ${field.replace('Qty', '')} quantity`}
@@ -453,13 +415,34 @@ function HourlyEntryForm({
                               focusNextField(row.id, field)
                             }
                           }}
-                          onBlur={field === 'jpopsQty'
-                            ? (event) => normalizeJpopsQuantity(row.id, event.target.value)
-                            : undefined}
                           placeholder="0"
                         />
-                      </div>
-                    ))}
+                      )
+
+                      return (
+                        <div
+                          className={`hourly-entry-field hourly-entry-quantity${field === 'jpopsQty' ? ' hourly-entry-jpops-quantity' : ''}`}
+                          key={field}
+                        >
+                          <label htmlFor={`${row.id}-${field}`}>{label}</label>
+                          {field === 'jpopsQty' ? (
+                            <div className="hourly-entry-jpops-control">
+                              {quantityInput}
+                              <button
+                                className="hourly-entry-convert"
+                                type="button"
+                                onClick={() => convertJpopsQuantity(row.id, row.jpopsQty)}
+                                disabled={!row.jpopsQty || !Number.isFinite(Number(row.jpopsQty)) || Number(row.jpopsQty) < 0}
+                                aria-label={`Convert entry ${index + 1} JPops quantity`}
+                                title="Convert JPops quantity"
+                              >
+                                Convert
+                              </button>
+                            </div>
+                          ) : quantityInput}
+                        </div>
+                      )
+                    })}
                   </div>
 
                   <div className="hourly-entry-field hourly-entry-remarks">
@@ -484,20 +467,14 @@ function HourlyEntryForm({
                 </div>
               </section>
             ))}
-            {rows.length === 0 && (
-              <div className="hourly-entry-empty">No entries yet. Add an entry to get started.</div>
-            )}
           </div>
 
           <div className="hourly-sales-actions">
-            <button ref={addButtonRef} className="hourly-sales-add" type="button" onClick={addRow}>
-              <Plus size={16} aria-hidden="true" />
-              Add entry
-            </button>
             <button
+              ref={saveButtonRef}
               className="hourly-sales-save"
               type="submit"
-              disabled={saving || rows.length === 0 || !user?.locationName}
+              disabled={saving || !user?.locationName}
             >
               <Save size={16} aria-hidden="true" />
               {saving ? 'Saving entries...' : `Save ${kind === 'produce' ? 'produce' : kind === 'waste' ? 'waste' : 'transfers'}`}
@@ -548,6 +525,7 @@ function HourlyRecords({
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draft, setDraft] = useState<HourlyRecordDraft | null>(null)
   const [saving, setSaving] = useState(false)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
   const [reloadCount, setReloadCount] = useState(0)
   const [kindFilter, setKindFilter] = useState<'all' | EntryKind>('all')
 
@@ -667,6 +645,38 @@ function HourlyRecords({
     }
   }
 
+  async function deleteRecord(record: HourlyRecordData) {
+    if (!locationName) return
+
+    const key = `${record.kind}-${record.id}`
+    const kindLabel = record.kind === 'produce'
+      ? 'produce'
+      : record.kind === 'waste' ? 'waste' : 'transfer'
+    const confirmed = window.confirm(
+      `Delete this ${kindLabel} record for ${record.entryDate} at ${record.time}? This cannot be undone.`,
+    )
+    if (!confirmed) return
+
+    setDeletingId(key)
+    setMessage('')
+    try {
+      const result = await window.api.hourlySales.deleteRecord({
+        id: record.id,
+        kind: record.kind,
+        locationName,
+      })
+      setRecords((current) => current.filter((item) => item.id !== record.id || item.kind !== record.kind))
+      setMessageType(result.syncStatus === 'synced' ? 'success' : 'error')
+      setMessage(result.message)
+      setReloadCount((count) => count + 1)
+    } catch (error) {
+      setMessageType('error')
+      setMessage(getErrorMessage(error))
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
   const filteredRecords = records
     .filter((record) => kindFilter === 'all' || record.kind === kindFilter)
     .sort((first, second) =>
@@ -685,7 +695,7 @@ function HourlyRecords({
       <header className="hourly-records-heading">
         <div>
           <h2>Hourly Transaction Records</h2>
-          <p>{locationName || 'Location unavailable'} · {startDate} to {endDate}</p>
+          <p> {startDate} to {endDate}</p>
         </div>
         <div className="hourly-records-controls">
           <label htmlFor="hourly-record-kind-filter">Show</label>
@@ -788,10 +798,22 @@ function HourlyRecords({
                             </>
                           )
                           : (
-                            <button className="hourly-record-action-edit" type="button" onClick={() => beginEditing(record)} disabled={editingId !== null} aria-label={`Edit ${record.kind} record ${record.id}`} title="Edit record">
-                              <PenLine size={15} aria-hidden="true" />
-                              Edit
-                            </button>
+                            <>
+                              <button className="hourly-record-action-edit" type="button" onClick={() => beginEditing(record)} disabled={editingId !== null || deletingId !== null} aria-label={`Edit ${record.kind} record ${record.id}`} title="Edit record">
+                                <PenLine size={15} aria-hidden="true" />
+                                Edit
+                              </button>
+                              <button
+                                className="hourly-sales-icon-button"
+                                type="button"
+                                onClick={() => void deleteRecord(record)}
+                                disabled={editingId !== null || deletingId !== null}
+                                aria-label={`Delete ${record.kind} record ${record.id}`}
+                                title={deletingId === key ? 'Deleting record...' : 'Delete record'}
+                              >
+                                <Trash2 size={15} aria-hidden="true" />
+                              </button>
+                            </>
                           )}
                       </td>
                     </tr>

@@ -728,6 +728,18 @@ interface UpdateHourlyRecordResult {
   message: string
 }
 
+interface DeleteHourlyRecordInput {
+  id: number
+  kind: 'produce' | 'waste' | 'transfers'
+  locationName: string
+}
+
+interface DeleteHourlyRecordResult {
+  success: boolean
+  syncStatus: 'synced' | 'pending'
+  message: string
+}
+
 
 declare global {
   interface Window {
@@ -975,6 +987,9 @@ hourlySales: {
   updateRecord: (
     input: UpdateHourlyRecordInput,
   ) => Promise<UpdateHourlyRecordResult>
+  deleteRecord: (
+    input: DeleteHourlyRecordInput,
+  ) => Promise<DeleteHourlyRecordResult>
   getSummaryInput: (input: HourlySummaryInputKey) => Promise<{ found: boolean; values: HourlySummaryInputValues }>
   saveSummaryInput: (input: SaveHourlySummaryInput) => Promise<string | null>
 }
