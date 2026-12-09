@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import {
-  BarChart3, ChevronDown, ChevronLeft, ChevronRight, Clock3, FileBarChart, FileSpreadsheet,
+  BarChart3, ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, Clock3, FileBarChart, FileSpreadsheet,
   LayoutDashboard, LogOut, Menu, Moon, NotebookText, ReceiptText, ShieldCheck, Sun, Users, WalletCards,
 } from 'lucide-react'
 import logo from '../../assets/jco-logo.png'
@@ -109,6 +109,7 @@ function Sidebar({ activePage, userRole, collapsed, onToggleCollapse, theme, onT
           <NavItem label="Menu Item" page="menu-item" icon={<Menu size={18} />} activePage={activePage} collapsed={collapsed} onNavigate={onNavigate} />
           <NavItem label="DSR" page="sales-target" icon={<FileSpreadsheet size={18} />} activePage={activePage} collapsed={collapsed} onNavigate={onNavigate} />
           <NavItem label="Manpower Budget" page="manpower-budget" icon={<Users size={18} />} activePage={activePage} collapsed={collapsed} onNavigate={onNavigate} />
+          <NavItem label="Viber Sales" page="viber-sales" icon={<ClipboardCheck size={18} />} activePage={activePage} collapsed={collapsed} onNavigate={onNavigate} />
           <NavItem label="POS Journal" page="pos-journal" icon={<NotebookText size={18} />} activePage={activePage} collapsed={collapsed} onNavigate={onNavigate} />
         </SidebarSection>
         <SidebarSection title="FINANCE" collapsed={collapsed}>

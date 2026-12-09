@@ -62,6 +62,9 @@ function getPageTitle(page: Page): string {
     case 'manpower-budget':
       return 'Manpower Budget'
 
+    case 'viber-sales':
+      return 'Viber Sales'
+
     case 'pos-journal':
       return 'POS Journal'
 

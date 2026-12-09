@@ -27,6 +27,8 @@ import { registerDashboardIpc } from './ipc/dashboard.ipc.js'
 import { registerSettingsIpc } from './ipc/settings.ipc.js'
 import { registerVoidSummaryIpc } from './ipc/void-summary.ipc.js'
 import { registerManpowerBudgetIpc } from './ipc/manpower-budget.ipc.js'
+import { registerViberSalesIpc } from './ipc/viber-sales.ipc.js'
+import { syncPendingViberSalesEods } from './viber-sales/viber-sales.repository.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -176,6 +178,7 @@ registerVoidSummaryIpc()
 registerSettingsIpc()
 registerHourlySalesIpc()
 registerManpowerBudgetIpc()
+registerViberSalesIpc()
 
 function retryPendingHourlySync() {
   void syncPendingHourlyEntries().catch((error: unknown) => {
@@ -183,6 +186,9 @@ function retryPendingHourlySync() {
   })
   void syncPendingSummaryInputs().catch((error: unknown) => {
     console.error('Unable to check pending Donut summary input synchronization.', error)
+  })
+  void syncPendingViberSalesEods().catch((error: unknown) => {
+    console.error('Unable to check pending Viber Sales EOD synchronization.', error)
   })
 }
 
