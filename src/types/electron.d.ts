@@ -1041,6 +1041,10 @@ manpowerBudget: {
   save: (input: import('../../electron/manpower-budget/manpower-budget.types').SaveManpowerDailyInput) => Promise<import('../../electron/manpower-budget/manpower-budget.types').ManpowerBudgetResult>
   exportExcel: (data: import('../../electron/manpower-budget/manpower-budget.types').DailyBudgetData) => Promise<import('../../electron/manpower-budget/manpower-budget.types').ManpowerBudgetExportResult>
 }
+viberSales: {
+  load: (input: import('../../electron/viber-sales/viber-sales.types').LoadViberSalesInput) => Promise<import('../../electron/viber-sales/viber-sales.types').ViberSalesLoadResult>
+  submit: (input: import('../../electron/viber-sales/viber-sales.types').SubmitViberSalesInput) => Promise<import('../../electron/viber-sales/viber-sales.types').SubmitViberSalesResult>
+}
 
 
     }

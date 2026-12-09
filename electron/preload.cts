@@ -46,6 +46,10 @@ import type {
   LoadManpowerDailyInput,
   SaveManpowerDailyInput,
 } from './manpower-budget/manpower-budget.types.js'
+import type {
+  LoadViberSalesInput,
+  SubmitViberSalesInput,
+} from './viber-sales/viber-sales.types.js'
 
 type AppUpdateStatus =
   | 'checking'
@@ -483,6 +487,12 @@ manpowerBudget: {
     ipcRenderer.invoke('manpower-budget:save', input),
   exportExcel: (data: DailyBudgetData) =>
     ipcRenderer.invoke('manpower-budget:export-excel', data),
+},
+viberSales: {
+  load: (input: LoadViberSalesInput) =>
+    ipcRenderer.invoke('viber-sales:load', input),
+  submit: (input: SubmitViberSalesInput) =>
+    ipcRenderer.invoke('viber-sales:submit', input),
 },
 })
 

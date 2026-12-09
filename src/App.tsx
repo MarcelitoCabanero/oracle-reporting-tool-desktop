@@ -21,6 +21,7 @@ import InsightPage from './pages/InsightPage.tsx'
 import PosJournalPage from './pages/PosJournalPage.tsx'
 import SystemSalesPage from './features/system-sales/SystemSalesPage'
 import HourlySalesPage from './pages/HourlySalesPage'
+import ViberSalesPage from './pages/ViberSalesPage'
 import SettingsPage from './pages/SettingsPage'
 
 
@@ -499,6 +500,9 @@ function App() {
 
       case 'manpower-budget':
         return <ManpowerBudgetPage />
+
+      case 'viber-sales':
+        return <ViberSalesPage />
 
       case 'pos-journal':
         return <PosJournalPage />

@@ -6,6 +6,7 @@ export type Page =
   | 'menu-item'
   | 'sales-target'
   | 'manpower-budget'
+  | 'viber-sales'
   | 'tender-listing'
   | 'pos-journal'
   | 'rof'
