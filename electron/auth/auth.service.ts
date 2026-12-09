@@ -35,6 +35,11 @@ export function getActiveSessionLocationName(): string | null {
   return loc
 }
 
+export function getActiveSessionUsername(): string | null {
+  const username = activeSessionUser?.username?.trim()
+  return username || null
+}
+
 export async function loginUser(
   username: string,
   password: string,

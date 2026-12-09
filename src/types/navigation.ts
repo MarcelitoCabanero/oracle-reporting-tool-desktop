@@ -5,6 +5,7 @@ export type Page =
   | 'system-sales'
   | 'menu-item'
   | 'sales-target'
+  | 'manpower-budget'
   | 'tender-listing'
   | 'pos-journal'
   | 'rof'

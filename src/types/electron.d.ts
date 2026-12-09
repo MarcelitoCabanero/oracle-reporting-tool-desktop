@@ -1015,6 +1015,11 @@ financeInsight: {
 dashboard: {
   load: (input?: { locationName?: string }) => Promise<import('../../electron/dashboard/dashboard.repository').DashboardLoadResult>
 }
+manpowerBudget: {
+  load: (input: import('../../electron/manpower-budget/manpower-budget.types').LoadManpowerDailyInput) => Promise<import('../../electron/manpower-budget/manpower-budget.types').ManpowerBudgetResult>
+  save: (input: import('../../electron/manpower-budget/manpower-budget.types').SaveManpowerDailyInput) => Promise<import('../../electron/manpower-budget/manpower-budget.types').ManpowerBudgetResult>
+  exportExcel: (data: import('../../electron/manpower-budget/manpower-budget.types').DailyBudgetData) => Promise<import('../../electron/manpower-budget/manpower-budget.types').ManpowerBudgetExportResult>
+}
 
 
     }

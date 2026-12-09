@@ -20,6 +20,11 @@ BEGIN
 	) ON [PRIMARY]
 END
 GO
+IF COL_LENGTH(N'dbo.dts_location', N'AreaManagerID') IS NULL
+BEGIN
+	ALTER TABLE [dbo].[dts_location] ADD [AreaManagerID] [int] NULL
+END
+GO
 IF NOT EXISTS (SELECT 1 FROM [dbo].[dts_location] WHERE [LOCATIONID] = 2000)
 INSERT [dbo].[dts_location] ([LOCATIONID], [LOCATIONNAME], [ORGLOCATIONREF], [username], [password], [access], [IsActive], [pos_ip], [AreaManagerID]) VALUES (2000, N'Admin', N'Administrator', N'admin', N'admin', N'admin', 1, NULL, NULL)
 IF NOT EXISTS (SELECT 1 FROM [dbo].[dts_location] WHERE [LOCATIONID] = 2121)

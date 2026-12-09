@@ -40,6 +40,11 @@ import type {
   DatabaseKey,
   LocationOption,
 } from './settings/settings.types.js'
+import type {
+  DailyBudgetData,
+  LoadManpowerDailyInput,
+  SaveManpowerDailyInput,
+} from './manpower-budget/manpower-budget.types.js'
 
 type AppUpdateStatus =
   | 'checking'
@@ -464,6 +469,14 @@ financeInsight: {
 dashboard: {
   load: (input?: { locationName?: string }) =>
     ipcRenderer.invoke('dashboard:load', input),
+},
+manpowerBudget: {
+  load: (input: LoadManpowerDailyInput) =>
+    ipcRenderer.invoke('manpower-budget:load', input),
+  save: (input: SaveManpowerDailyInput) =>
+    ipcRenderer.invoke('manpower-budget:save', input),
+  exportExcel: (data: DailyBudgetData) =>
+    ipcRenderer.invoke('manpower-budget:export-excel', data),
 },
 })
 
