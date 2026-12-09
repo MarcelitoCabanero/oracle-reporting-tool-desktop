@@ -731,11 +731,32 @@ export async function ensureLocalDatabaseTables(input?: ConnectionSettings): Pro
   }
 }
 
+async function hasLocationAreaManagerColumn(pool: sql.ConnectionPool): Promise<boolean> {
+  const result = await pool.request().query(`
+    SELECT CASE WHEN COL_LENGTH(N'dbo.dts_location', N'AreaManagerID') IS NOT NULL THEN 1 ELSE 0 END AS hasAreaManagerId
+  `)
+  return Number(result.recordset[0]?.hasAreaManagerId) === 1
+}
+
+async function ensureLocalLocationAreaManagerColumn(pool: sql.ConnectionPool): Promise<boolean> {
+  if (await hasLocationAreaManagerColumn(pool)) return true
+  try {
+    await pool.request().query(`
+      IF COL_LENGTH(N'dbo.dts_location', N'AreaManagerID') IS NULL
+        ALTER TABLE dbo.dts_location ADD AreaManagerID int NULL;
+    `)
+    return true
+  } catch {
+    return hasLocationAreaManagerColumn(pool)
+  }
+}
+
 async function insertLocalLocation(
   transaction: sql.Transaction,
   row: Record<string, unknown>,
+  includeAreaManagerId = true,
 ): Promise<void> {
-  await new sql.Request(transaction)
+  const request = new sql.Request(transaction)
     .input('locationId', sql.Int, row.LOCATIONID)
     .input('locationName', sql.VarChar(50), row.LOCATIONNAME)
     .input('orgLocationRef', sql.VarChar(50), row.ORGLOCATIONREF)
@@ -744,13 +765,24 @@ async function insertLocalLocation(
     .input('access', sql.VarChar(50), row.access)
     .input('isActive', sql.Bit, row.IsActive)
     .input('posIp', sql.VarChar(50), row.pos_ip)
-    .input('areaManagerId', sql.Int, row.AreaManagerID)
-    .query(`
+
+  if (includeAreaManagerId) {
+    request.input('areaManagerId', sql.Int, row.AreaManagerID ?? null)
+    await request.query(`
       INSERT INTO dbo.dts_location
         (LOCATIONID, LOCATIONNAME, ORGLOCATIONREF, username, password, access, IsActive, pos_ip, AreaManagerID)
       VALUES
         (@locationId, @locationName, @orgLocationRef, @username, @password, @access, @isActive, @posIp, @areaManagerId)
     `)
+    return
+  }
+
+  await request.query(`
+    INSERT INTO dbo.dts_location
+      (LOCATIONID, LOCATIONNAME, ORGLOCATIONREF, username, password, access, IsActive, pos_ip)
+    VALUES
+      (@locationId, @locationName, @orgLocationRef, @username, @password, @access, @isActive, @posIp)
+  `)
 }
 
 export async function initializeLocalDatabase(
@@ -768,8 +800,12 @@ export async function initializeLocalDatabase(
 
   try {
     await sourcePool.connect()
+    const sourceHasAreaManagerId = await hasLocationAreaManagerColumn(sourcePool)
+    const areaManagerSelect = sourceHasAreaManagerId
+      ? 'AreaManagerID'
+      : 'CAST(NULL AS int) AS AreaManagerID'
     const adminResult = await sourcePool.request().query(`
-      SELECT LOCATIONID, LOCATIONNAME, ORGLOCATIONREF, username, password, access, IsActive, pos_ip, AreaManagerID
+      SELECT LOCATIONID, LOCATIONNAME, ORGLOCATIONREF, username, password, access, IsActive, pos_ip, ${areaManagerSelect}
       FROM dbo.dts_location
       WHERE LOWER(LTRIM(RTRIM(access))) = 'admin' AND IsActive = 1
       ORDER BY LOCATIONID
@@ -779,6 +815,7 @@ export async function initializeLocalDatabase(
     }
 
     await localPool.connect()
+    const localHasAreaManagerId = await ensureLocalLocationAreaManagerColumn(localPool)
     const transaction = new sql.Transaction(localPool)
     await transaction.begin()
     try {
@@ -787,7 +824,7 @@ export async function initializeLocalDatabase(
         WHERE LOWER(LTRIM(RTRIM(access))) = 'admin';
       `)
       for (const admin of adminResult.recordset) {
-        await insertLocalLocation(transaction, admin)
+        await insertLocalLocation(transaction, admin, localHasAreaManagerId)
       }
       await transaction.commit()
     } catch (error) {
@@ -821,10 +858,14 @@ export async function setLocalStore(
 
   try {
     await sourcePool.connect()
+    const sourceHasAreaManagerId = await hasLocationAreaManagerColumn(sourcePool)
+    const areaManagerSelect = sourceHasAreaManagerId
+      ? 'AreaManagerID'
+      : 'CAST(NULL AS int) AS AreaManagerID'
     const locationRequest = sourcePool.request()
     locationRequest.input('locationId', sql.Int, selectedLocationId)
     const locationResult = await locationRequest.query(`
-      SELECT LOCATIONID, LOCATIONNAME, ORGLOCATIONREF, username, password, access, IsActive, pos_ip, AreaManagerID
+      SELECT LOCATIONID, LOCATIONNAME, ORGLOCATIONREF, username, password, access, IsActive, pos_ip, ${areaManagerSelect}
       FROM dbo.dts_location
       WHERE IsActive = 1
         AND LOWER(LTRIM(RTRIM(access))) = 'store'
@@ -849,6 +890,8 @@ export async function setLocalStore(
       throw new Error('Initialize the local POS database and sign in with the admin account before selecting a store.')
     }
 
+    const localHasAreaManagerId = await ensureLocalLocationAreaManagerColumn(localPool)
+
     const transaction = new sql.Transaction(localPool)
     await transaction.begin()
     try {
@@ -856,7 +899,7 @@ export async function setLocalStore(
         DELETE FROM dbo.dts_location
         WHERE access IS NULL OR LOWER(LTRIM(RTRIM(access))) <> 'admin'
       `)
-      await insertLocalLocation(transaction, locationResult.recordset[0])
+      await insertLocalLocation(transaction, locationResult.recordset[0], localHasAreaManagerId)
       await transaction.commit()
     } catch (error) {
       await transaction.rollback()

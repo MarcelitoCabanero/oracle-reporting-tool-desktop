@@ -59,6 +59,9 @@ function getPageTitle(page: Page): string {
     case 'sales-target':
       return 'DSR'
 
+    case 'manpower-budget':
+      return 'Manpower Budget'
+
     case 'pos-journal':
       return 'POS Journal'
 

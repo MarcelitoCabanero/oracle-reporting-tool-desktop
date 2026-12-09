@@ -26,6 +26,7 @@ import { registerFinanceInsightIpc } from './ipc/finance-insight.ipc.js'
 import { registerDashboardIpc } from './ipc/dashboard.ipc.js'
 import { registerSettingsIpc } from './ipc/settings.ipc.js'
 import { registerVoidSummaryIpc } from './ipc/void-summary.ipc.js'
+import { registerManpowerBudgetIpc } from './ipc/manpower-budget.ipc.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -174,6 +175,7 @@ registerDashboardIpc()
 registerVoidSummaryIpc()
 registerSettingsIpc()
 registerHourlySalesIpc()
+registerManpowerBudgetIpc()
 
 function retryPendingHourlySync() {
   void syncPendingHourlyEntries().catch((error: unknown) => {
