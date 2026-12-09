@@ -699,6 +699,12 @@ interface HourlySummaryInputValues {
   waste_dough_grams_shell: number | null
   waste_frozen_dough_ring: number | null
   waste_frozen_dough_shell: number | null
+  buffer_we_ring: number | null
+  buffer_we_shell: number | null
+  buffer_wpl_ring: number | null
+  buffer_wpl_shell: number | null
+  buffer_ws_ring: number | null
+  buffer_ws_shell: number | null
   buffer_jpops_ring: number | null
   buffer_jpops_shell: number | null
 }

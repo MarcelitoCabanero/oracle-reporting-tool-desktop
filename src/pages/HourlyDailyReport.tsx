@@ -243,6 +243,8 @@ function addQuantities(
   }
 }
 
+const manuallyEnteredBufferKeys: ManualFieldKey[] = ['bufferWe', 'bufferWpl', 'bufferWs']
+
 export function HourlyProductionSummary({ reports }: { reports: HourlyDailyReportData[] }) {
   const orderedReports = useMemo(
     () => [...reports].sort((first, second) => first.businessDate.localeCompare(second.businessDate)),
@@ -445,20 +447,14 @@ export function HourlyProductionSummary({ reports }: { reports: HourlyDailyRepor
       : values.reduce<number>((total, value) => total + (value ?? 0), 0)
   }
 
-  function wasteQuantities(waste: typeof report.summary.proofingWaste): SummaryQuantities {
-    return quantities(waste.ring, waste.shell + waste.jpops, waste.total)
-  }
-
   const bufferJpopsRing = manualValue('bufferJpops', 'ring') ?? 0
   const bufferJpopsShell = manualValue('bufferJpops', 'shell') ?? 0
+  const bufferRing = (sumManual(manuallyEnteredBufferKeys, 'ring') ?? 0) + bufferJpopsRing
+  const bufferShell = (sumManual(manuallyEnteredBufferKeys, 'shell') ?? 0) + bufferJpopsShell
   const bufferTotals = quantities(
-    summary.proofingWaste.ring + summary.fryingWaste.ring + summary.toppingWaste.ring + bufferJpopsRing,
-    summary.proofingWaste.shell + summary.proofingWaste.jpops +
-      summary.fryingWaste.shell + summary.fryingWaste.jpops +
-      summary.toppingWaste.shell + summary.toppingWaste.jpops +
-      bufferJpopsShell,
-    summary.proofingWaste.total + summary.fryingWaste.total + summary.toppingWaste.total +
-      bufferJpopsRing + bufferJpopsShell,
+    bufferRing,
+    bufferShell,
+    bufferRing + bufferShell,
   )
   const focRing = (sumManual(manualFocKeys, 'ring') ?? 0) + report.posFoc.ring
   const focShell = (sumManual(manualFocKeys, 'shell') ?? 0) +
@@ -568,9 +564,9 @@ export function HourlyProductionSummary({ reports }: { reports: HourlyDailyRepor
     {
       title: 'BUFFER',
       lines: [
-        { label: 'WE', quantities: wasteQuantities(summary.proofingWaste) },
-        { label: 'WPL', quantities: wasteQuantities(summary.fryingWaste) },
-        { label: 'WS', quantities: wasteQuantities(summary.toppingWaste) },
+        { label: manualFieldLabels.bufferWe, quantities: unavailable, manualKey: 'bufferWe' },
+        { label: manualFieldLabels.bufferWpl, quantities: unavailable, manualKey: 'bufferWpl' },
+        { label: manualFieldLabels.bufferWs, quantities: unavailable, manualKey: 'bufferWs' },
         { label: manualFieldLabels.bufferJpops, quantities: unavailable, manualKey: 'bufferJpops' },
         { label: 'Total buffer', quantities: bufferTotals, kind: 'subtotal' },
       ],
@@ -1012,9 +1008,61 @@ export function HourlyPosReport({
 function HourlyDailyReportView({ report }: HourlyDailyReportProps) {
   const { summary } = report
   const rows = report.rows
+  const summaryInputKey = `${report.locationName}:${report.businessDate}`
+  const [bufferWasteInputs, setBufferWasteInputs] = useState<{
+    key: string
+    values: {
+      we: { ring: number; shell: number }
+      wpl: { ring: number; shell: number }
+      ws: { ring: number; shell: number }
+    }
+    error: string
+  } | null>(null)
   // Keep the comparison available to re-enable when the section is needed again.
   const showPosSoldProductionWaste = false
   const showNetProducedSales = false
+  const activeBufferWasteInputs = bufferWasteInputs?.key === summaryInputKey
+    ? bufferWasteInputs
+    : null
+
+  useEffect(() => {
+    let active = true
+
+    void window.api.hourlySales.getSummaryInput({
+      dateFrom: report.businessDate,
+      dateTo: report.businessDate,
+      locationName: report.locationName,
+    }).then((saved) => {
+      if (!active) return
+      const inputs = manualInputsFromDatabase(saved.values)
+      const readQuantity = (value: string) => value === '' ? 0 : Number(value)
+      setBufferWasteInputs({
+        key: summaryInputKey,
+        values: {
+          we: { ring: readQuantity(inputs.bufferWe.ring), shell: readQuantity(inputs.bufferWe.shell) },
+          wpl: { ring: readQuantity(inputs.bufferWpl.ring), shell: readQuantity(inputs.bufferWpl.shell) },
+          ws: { ring: readQuantity(inputs.bufferWs.ring), shell: readQuantity(inputs.bufferWs.shell) },
+        },
+        error: '',
+      })
+    }).catch((error: unknown) => {
+      if (!active) return
+      setBufferWasteInputs({
+        key: summaryInputKey,
+        values: {
+          we: { ring: 0, shell: 0 },
+          wpl: { ring: 0, shell: 0 },
+          ws: { ring: 0, shell: 0 },
+        },
+        error: error instanceof Error ? error.message : 'Unable to load saved buffer values.',
+      })
+    })
+
+    return () => {
+      active = false
+    }
+  }, [report.businessDate, report.locationName, summaryInputKey])
+
   const proofingGoodRing = rows.reduce((total, row) => total + row.proofingGood.ring, 0)
   const proofingGoodShell = rows.reduce((total, row) => total + row.proofingGood.shell, 0)
   const proofingGood = rows.reduce((total, row) => total + row.proofingGood.total, 0)
@@ -1069,6 +1117,12 @@ function HourlyDailyReportView({ report }: HourlyDailyReportProps) {
         <AlertCircle size={16} aria-hidden="true" />
         <span>Transfers recorded in the Transactions tab are deducted from hourly ending stock. FOC and buffer remain manual fields in the Excel template.</span>
       </div>
+      {activeBufferWasteInputs?.error && (
+        <div className="hourly-report-manual-note error" role="alert">
+          <AlertCircle size={16} aria-hidden="true" />
+          <span>Unable to load saved WE/WPL/WS buffer values: {activeBufferWasteInputs.error}</span>
+        </div>
+      )}
 
       <div className="hourly-report-table-wrap">
         <table className="hourly-report-table">
@@ -1189,6 +1243,38 @@ function HourlyDailyReportView({ report }: HourlyDailyReportProps) {
                 <td>{quantity(row.ending.shell)}</td>
               </tr>
             ))}
+            <tr className="hourly-report-buffer-waste-row">
+              <th scope="row">Waste</th>
+              {Array.from({ length: 9 }, (_, index) => <td key={`opening-${index}`}>—</td>)}
+              <td className="hourly-report-good-cell">—</td>
+              <td className="hourly-report-good-cell">—</td>
+              <td className="hourly-report-waste-cell">
+                {activeBufferWasteInputs ? quantity(activeBufferWasteInputs.values.we.ring) : '—'}
+              </td>
+              <td className="hourly-report-waste-cell">
+                {activeBufferWasteInputs ? quantity(activeBufferWasteInputs.values.we.shell) : '—'}
+              </td>
+              <td className="hourly-report-waste-cell">—</td>
+              <td className="hourly-report-good-cell">—</td>
+              <td className="hourly-report-good-cell">—</td>
+              <td className="hourly-report-waste-cell">
+                {activeBufferWasteInputs ? quantity(activeBufferWasteInputs.values.wpl.ring) : '—'}
+              </td>
+              <td className="hourly-report-waste-cell">
+                {activeBufferWasteInputs ? quantity(activeBufferWasteInputs.values.wpl.shell) : '—'}
+              </td>
+              <td className="hourly-report-waste-cell">—</td>
+              <td className="hourly-report-good-cell">—</td>
+              <td className="hourly-report-good-cell">—</td>
+              <td className="hourly-report-waste-cell">
+                {activeBufferWasteInputs ? quantity(activeBufferWasteInputs.values.ws.ring) : '—'}
+              </td>
+              <td className="hourly-report-waste-cell">
+                {activeBufferWasteInputs ? quantity(activeBufferWasteInputs.values.ws.shell) : '—'}
+              </td>
+              <td className="hourly-report-waste-cell">—</td>
+              {Array.from({ length: 6 }, (_, index) => <td key={`ending-${index}`}>—</td>)}
+            </tr>
           </tbody>
           <tfoot>
             <tr>
