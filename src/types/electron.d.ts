@@ -699,6 +699,12 @@ interface HourlySummaryInputValues {
   waste_dough_grams_shell: number | null
   waste_frozen_dough_ring: number | null
   waste_frozen_dough_shell: number | null
+  buffer_we_ring: number | null
+  buffer_we_shell: number | null
+  buffer_wpl_ring: number | null
+  buffer_wpl_shell: number | null
+  buffer_ws_ring: number | null
+  buffer_ws_shell: number | null
   buffer_jpops_ring: number | null
   buffer_jpops_shell: number | null
 }
@@ -723,6 +729,18 @@ interface UpdateHourlyRecordInput extends HourlyRecord {
 }
 
 interface UpdateHourlyRecordResult {
+  success: boolean
+  syncStatus: 'synced' | 'pending'
+  message: string
+}
+
+interface DeleteHourlyRecordInput {
+  id: number
+  kind: 'produce' | 'waste' | 'transfers'
+  locationName: string
+}
+
+interface DeleteHourlyRecordResult {
   success: boolean
   syncStatus: 'synced' | 'pending'
   message: string
@@ -975,6 +993,9 @@ hourlySales: {
   updateRecord: (
     input: UpdateHourlyRecordInput,
   ) => Promise<UpdateHourlyRecordResult>
+  deleteRecord: (
+    input: DeleteHourlyRecordInput,
+  ) => Promise<DeleteHourlyRecordResult>
   getSummaryInput: (input: HourlySummaryInputKey) => Promise<{ found: boolean; values: HourlySummaryInputValues }>
   saveSummaryInput: (input: SaveHourlySummaryInput) => Promise<string | null>
 }

@@ -9,7 +9,6 @@ import {
   CalendarDays,
   ClipboardList,
   Clock3,
-  Plus,
   RefreshCw,
   Save,
   Trash2,
@@ -40,10 +39,14 @@ interface EntryDraft {
 
 type EntryField = keyof Omit<EntryDraft, 'id'>
 
+type HourlyRecordData = Awaited<
+  ReturnType<typeof window.api.hourlySales.getRecords>
+>[number]
+
 const entryFieldOrder: EntryField[] = [
   'time',
-  'shellQty',
   'ringQty',
+  'shellQty',
   'jpopsQty',
   'remarks',
 ]
@@ -107,6 +110,17 @@ function createDraft(): EntryDraft {
   }
 }
 
+function createRecordDraft(record: HourlyRecordData): EntryDraft {
+  return {
+    id: `${record.kind}-${record.id}`,
+    time: record.time,
+    shellQty: String(record.shellQty),
+    ringQty: String(record.ringQty),
+    jpopsQty: String(record.jpopsQty),
+    remarks: record.remarks,
+  }
+}
+
 function getErrorMessage(error: unknown) {
   return error instanceof Error
     ? error.message
@@ -127,42 +141,78 @@ function HourlySalesLoading({ message }: { message: string }) {
 function HourlyEntryForm({
   businessDate,
   onSaved,
+  selectedRecord,
+  onSelectionCleared,
+  entryKind,
+  onKindChange,
 }: {
   businessDate: string
   onSaved: () => void
+  selectedRecord: HourlyRecordData | null
+  onSelectionCleared: () => void
+  entryKind: EntryKind
+  onKindChange: (kind: EntryKind) => void
 }) {
   const { user } = useAuth()
-  const [kind, setKind] = useState<EntryKind>('produce')
   const [produceRows, setProduceRows] = useState<EntryDraft[]>(() => [createDraft()])
   const [wasteRows, setWasteRows] = useState<EntryDraft[]>(() => [createDraft()])
   const [transferRows, setTransferRows] = useState<EntryDraft[]>(() => [createDraft()])
   const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [selectedRecordDraft, setSelectedRecordDraft] = useState<{
+    record: HourlyRecordData
+    draft: EntryDraft
+  } | null>(null)
   const [message, setMessage] = useState('')
   const [messageType, setMessageType] = useState<'success' | 'error'>('success')
   const fieldRefs = useRef(new Map<string, HTMLInputElement | HTMLSelectElement>())
-  const addButtonRef = useRef<HTMLButtonElement>(null)
+  const saveButtonRef = useRef<HTMLButtonElement>(null)
 
-  const rows = kind === 'produce' ? produceRows : kind === 'waste' ? wasteRows : transferRows
-  const setRows = kind === 'produce' ? setProduceRows : kind === 'waste' ? setWasteRows : setTransferRows
+  const kind = selectedRecord?.kind ?? entryKind
+  const entryRows = kind === 'produce' ? produceRows : kind === 'waste' ? wasteRows : transferRows
+  const setEntryRows = kind === 'produce' ? setProduceRows : kind === 'waste' ? setWasteRows : setTransferRows
+  const activeRecordDraft = selectedRecord
+    ? selectedRecordDraft?.record === selectedRecord
+      ? selectedRecordDraft.draft
+      : createRecordDraft(selectedRecord)
+    : null
+  const rows = activeRecordDraft ? [activeRecordDraft] : entryRows
   const remarksOptions = kind === 'produce'
     ? ['Produced Donuts', 'Received Donuts']
     : kind === 'waste' ? ['Proofing', 'Frying', 'Topping'] : ['Transfer']
   const timeOptions = kind === 'produce'
     ? ['Retarding', ...timeSlots]
     : timeSlots
+  const displayedTimeOptions = activeRecordDraft?.time && !timeOptions.includes(activeRecordDraft.time)
+    ? [activeRecordDraft.time, ...timeOptions]
+    : timeOptions
+  const displayedRemarksOptions = activeRecordDraft?.remarks && !remarksOptions.includes(activeRecordDraft.remarks)
+    ? [activeRecordDraft.remarks, ...remarksOptions]
+    : remarksOptions
   const shellQuantity = rows.reduce((total, row) => total + Number(row.shellQty || 0), 0)
   const ringQuantity = rows.reduce((total, row) => total + Number(row.ringQty || 0), 0)
   const jpopsQuantity = rows.reduce((total, row) => total + Number(row.jpopsQty || 0), 0)
 
   function updateRow(id: string, field: EntryField, value: string) {
-    setRows((currentRows) => currentRows.map((row) =>
-      row.id === id ? { ...row, [field]: value } : row,
-    ))
+    if (selectedRecord) {
+      setSelectedRecordDraft((current) => {
+        const draft = current?.record === selectedRecord
+          ? current.draft
+          : createRecordDraft(selectedRecord)
+        return {
+          record: selectedRecord,
+          draft: draft.id === id ? { ...draft, [field]: value } : draft,
+        }
+      })
+    } else {
+      setEntryRows((currentRows) => currentRows.map((row) =>
+        row.id === id ? { ...row, [field]: value } : row,
+      ))
+    }
     if (messageType === 'error') setMessage('')
   }
 
   function focusNextField(rowId: string, field: EntryField) {
-    const rowIndex = rows.findIndex((row) => row.id === rowId)
     const fieldIndex = entryFieldOrder.indexOf(field)
     const nextField = entryFieldOrder[fieldIndex + 1]
 
@@ -171,16 +221,10 @@ function HourlyEntryForm({
       return
     }
 
-    const nextRow = rows[rowIndex + 1]
-    if (nextRow) {
-      fieldRefs.current.get(`${nextRow.id}:time`)?.focus()
-      return
-    }
-
-    addButtonRef.current?.focus()
+    saveButtonRef.current?.focus()
   }
 
-  function normalizeJpopsQuantity(id: string, value: string) {
+  function convertJpopsQuantity(id: string, value: string) {
     const enteredQuantity = Number(value)
     if (!Number.isFinite(enteredQuantity) || enteredQuantity < 0) {
       return
@@ -190,18 +234,10 @@ function HourlyEntryForm({
     updateRow(id, 'jpopsQty', String(Math.round(enteredQuantity * conversionFactor)))
   }
 
-  function addRow() {
-    setRows((currentRows) => [...currentRows, createDraft()])
-    setMessage('')
-  }
-
-  function removeRow(id: string) {
-    setRows((currentRows) => currentRows.filter((row) => row.id !== id))
-    setMessage('')
-  }
-
   function changeKind(nextKind: EntryKind) {
-    setKind(nextKind)
+    onSelectionCleared()
+    setSelectedRecordDraft(null)
+    onKindChange(nextKind)
     setMessage('')
   }
 
@@ -212,12 +248,6 @@ function HourlyEntryForm({
     if (!businessDate) {
       setMessageType('error')
       setMessage('Choose a transaction date before saving.')
-      return
-    }
-
-    if (rows.length === 0) {
-      setMessageType('error')
-      setMessage('Add at least one entry before saving.')
       return
     }
 
@@ -275,28 +305,44 @@ function HourlyEntryForm({
       seenTimeCategories.add(timeCategory)
     }
 
-    const preparedRows = rows.map((row) => ({
-      time: row.time,
-      entryDate: businessDate,
-      shellQty: row.shellQty === '' ? null : Number(row.shellQty),
-      ringQty: row.ringQty === '' ? null : Number(row.ringQty),
-      jpopsQty: row.jpopsQty === '' ? null : Number(row.jpopsQty),
-      remarks: row.remarks,
-    }))
-
     setSaving(true)
 
     try {
-      const result = await window.api.hourlySales.createEntries({
-        kind,
-        businessDate,
-        locationName: user?.locationName ?? '',
-        rows: preparedRows,
-      })
+      const result = selectedRecord
+        ? await window.api.hourlySales.updateRecord({
+          id: selectedRecord.id,
+          kind: selectedRecord.kind,
+          entryDate: selectedRecord.entryDate,
+          time: rows[0].time,
+          shellQty: Number(rows[0].shellQty || 0),
+          ringQty: Number(rows[0].ringQty || 0),
+          jpopsQty: Number(rows[0].jpopsQty || 0),
+          remarks: rows[0].remarks,
+          locationName: user?.locationName ?? '',
+        })
+        : await window.api.hourlySales.createEntries({
+          kind,
+          businessDate,
+          locationName: user?.locationName ?? '',
+          rows: rows.map((row) => ({
+            time: row.time,
+            entryDate: businessDate,
+            shellQty: row.shellQty === '' ? null : Number(row.shellQty),
+            ringQty: row.ringQty === '' ? null : Number(row.ringQty),
+            jpopsQty: row.jpopsQty === '' ? null : Number(row.jpopsQty),
+            remarks: row.remarks,
+          })),
+        })
 
       setMessageType(result.syncStatus === 'synced' ? 'success' : 'error')
       setMessage(result.message)
-      setRows([createDraft()])
+      if (selectedRecord) {
+        onKindChange(selectedRecord.kind)
+        setSelectedRecordDraft(null)
+        onSelectionCleared()
+      } else {
+        setEntryRows([createDraft()])
+      }
       onSaved()
     } catch (error) {
       setMessageType('error')
@@ -306,6 +352,38 @@ function HourlyEntryForm({
     }
   }
 
+  async function deleteSelectedRecord() {
+    if (!selectedRecord || !user?.locationName) return
+
+    const kindLabel = selectedRecord.kind === 'produce'
+      ? 'produce'
+      : selectedRecord.kind === 'waste' ? 'waste' : 'transfer'
+    const confirmed = window.confirm(
+      `Delete this ${kindLabel} record for ${selectedRecord.entryDate} at ${selectedRecord.time}? This cannot be undone.`,
+    )
+    if (!confirmed) return
+
+    setDeleting(true)
+    setMessage('')
+    try {
+      const result = await window.api.hourlySales.deleteRecord({
+        id: selectedRecord.id,
+        kind: selectedRecord.kind,
+        locationName: user.locationName,
+      })
+      setMessageType(result.syncStatus === 'synced' ? 'success' : 'error')
+      setMessage(result.message)
+      onKindChange(selectedRecord.kind)
+      setSelectedRecordDraft(null)
+      onSelectionCleared()
+      onSaved()
+    } catch (error) {
+      setMessageType('error')
+      setMessage(getErrorMessage(error))
+    } finally {
+      setDeleting(false)
+    }
+  }
   return (
     <section className="hourly-sales-panel hourly-entry-panel" aria-label="Hourly production, waste, and transfers entry">
         <div className="hourly-sales-toolbar">
@@ -339,10 +417,6 @@ function HourlyEntryForm({
             </button>
           </div>
 
-          <div className="hourly-sales-location">
-            <span>Location</span>
-            <strong>{user?.locationName || 'Location unavailable'}</strong>
-          </div>
         </div>
 
         <form onSubmit={handleSubmit} noValidate>
@@ -352,12 +426,12 @@ function HourlyEntryForm({
               <strong>{rows.length}</strong>
             </div>
             <div>
-              <span>Shell qty</span>
-              <strong>{shellQuantity.toLocaleString()}</strong>
-            </div>
-            <div>
               <span>Ring qty</span>
               <strong>{ringQuantity.toLocaleString()}</strong>
+            </div>
+            <div>
+              <span>Shell qty</span>
+              <strong>{shellQuantity.toLocaleString()}</strong>
             </div>
             <div>
               <span>JPops qty</span>
@@ -374,15 +448,18 @@ function HourlyEntryForm({
               <section className="hourly-entry-card" key={row.id} aria-label={`Entry ${index + 1}`}>
                 <header className="hourly-entry-card-heading">
                   <strong>Entry {index + 1}</strong>
-                  <button
-                    className="hourly-sales-icon-button"
-                    type="button"
-                    onClick={() => removeRow(row.id)}
-                    aria-label={`Remove entry ${index + 1}`}
-                    title="Remove entry"
-                  >
-                    <Trash2 size={16} aria-hidden="true" />
-                  </button>
+                  {selectedRecord && (
+                    <button
+                      className="hourly-sales-icon-button hourly-entry-delete-icon"
+                      type="button"
+                      onClick={() => void deleteSelectedRecord()}
+                      disabled={saving || deleting || !user?.locationName}
+                      aria-label="Delete selected record"
+                      title={deleting ? 'Deleting record...' : 'Delete selected record'}
+                    >
+                      <Trash2 size={16} aria-hidden="true" />
+                    </button>
+                  )}
                 </header>
 
                 <div className="hourly-entry-fields">
@@ -402,7 +479,7 @@ function HourlyEntryForm({
                       }}
                     >
                       <option value="">Select hour</option>
-                      {timeOptions.map((timeOption) => {
+                      {displayedTimeOptions.map((timeOption) => {
                         const selectedElsewhere = rows.some((otherRow) =>
                           otherRow.id !== row.id &&
                           timeOption.toUpperCase() !== 'RETARDING' &&
@@ -428,12 +505,11 @@ function HourlyEntryForm({
 
                   <div className="hourly-entry-quantity-group">
                     {([
-                      ['shellQty', 'Shell quantity'],
                       ['ringQty', 'Ring quantity'],
+                      ['shellQty', 'Shell quantity'],
                       ['jpopsQty', 'JPops quantity'],
-                    ] as const).map(([field, label]) => (
-                      <div className="hourly-entry-field hourly-entry-quantity" key={field}>
-                        <label htmlFor={`${row.id}-${field}`}>{label}</label>
+                    ] as const).map(([field, label]) => {
+                      const quantityInput = (
                         <input
                           id={`${row.id}-${field}`}
                           aria-label={`Entry ${index + 1} ${field.replace('Qty', '')} quantity`}
@@ -453,13 +529,34 @@ function HourlyEntryForm({
                               focusNextField(row.id, field)
                             }
                           }}
-                          onBlur={field === 'jpopsQty'
-                            ? (event) => normalizeJpopsQuantity(row.id, event.target.value)
-                            : undefined}
                           placeholder="0"
                         />
-                      </div>
-                    ))}
+                      )
+
+                      return (
+                        <div
+                          className={`hourly-entry-field hourly-entry-quantity${field === 'jpopsQty' ? ' hourly-entry-jpops-quantity' : ''}`}
+                          key={field}
+                        >
+                          <label htmlFor={`${row.id}-${field}`}>{label}</label>
+                          {field === 'jpopsQty' ? (
+                            <div className="hourly-entry-jpops-control">
+                              {quantityInput}
+                              <button
+                                className="hourly-entry-convert"
+                                type="button"
+                                onClick={() => convertJpopsQuantity(row.id, row.jpopsQty)}
+                                disabled={!row.jpopsQty || !Number.isFinite(Number(row.jpopsQty)) || Number(row.jpopsQty) < 0}
+                                aria-label={`Convert entry ${index + 1} JPops quantity`}
+                                title="Convert JPops quantity"
+                              >
+                                Convert
+                              </button>
+                            </div>
+                          ) : quantityInput}
+                        </div>
+                      )
+                    })}
                   </div>
 
                   <div className="hourly-entry-field hourly-entry-remarks">
@@ -478,30 +575,42 @@ function HourlyEntryForm({
                       }}
                     >
                       <option value="">Select remark</option>
-                      {remarksOptions.map((remark) => <option key={remark} value={remark}>{remark}</option>)}
+                      {displayedRemarksOptions.map((remark) => <option key={remark} value={remark}>{remark}</option>)}
                     </select>
                   </div>
                 </div>
               </section>
             ))}
-            {rows.length === 0 && (
-              <div className="hourly-entry-empty">No entries yet. Add an entry to get started.</div>
-            )}
           </div>
 
           <div className="hourly-sales-actions">
-            <button ref={addButtonRef} className="hourly-sales-add" type="button" onClick={addRow}>
-              <Plus size={16} aria-hidden="true" />
-              Add entry
-            </button>
             <button
+              ref={saveButtonRef}
               className="hourly-sales-save"
               type="submit"
-              disabled={saving || rows.length === 0 || !user?.locationName}
+              disabled={saving || deleting || !user?.locationName}
             >
               <Save size={16} aria-hidden="true" />
-              {saving ? 'Saving entries...' : `Save ${kind === 'produce' ? 'produce' : kind === 'waste' ? 'waste' : 'transfers'}`}
+              {saving
+                ? selectedRecord ? 'Updating...' : 'Saving entries...'
+                : selectedRecord ? 'Update' : `Save ${kind === 'produce' ? 'produce' : kind === 'waste' ? 'waste' : 'transfers'}`}
             </button>
+            {selectedRecord && (
+              <>
+                <button
+                  className="hourly-record-action-cancel"
+                  type="button"
+                  onClick={() => {
+                    setSelectedRecordDraft(null)
+                    onSelectionCleared()
+                    setMessage('')
+                  }}
+                  disabled={saving || deleting}
+                >
+                  Cancel
+                </button>
+              </>
+            )}
           </div>
 
           {message && (
@@ -525,20 +634,22 @@ interface HourlyRecordDraft {
   remarks: string
 }
 
-type HourlyRecordData = Awaited<
-  ReturnType<typeof window.api.hourlySales.getRecords>
->[number]
-
 function HourlyRecords({
   startDate,
   endDate,
   locationName,
   refreshCount,
+  selectable = false,
+  selectedRecord = null,
+  onSelectRecord,
 }: {
   startDate: string
   endDate: string
   locationName: string | undefined
   refreshCount: number
+  selectable?: boolean
+  selectedRecord?: HourlyRecordData | null
+  onSelectRecord?: (record: HourlyRecordData) => void
 }) {
   const [records, setRecords] = useState<HourlyRecordData[]>([])
   const [loading, setLoading] = useState(false)
@@ -548,6 +659,7 @@ function HourlyRecords({
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draft, setDraft] = useState<HourlyRecordDraft | null>(null)
   const [saving, setSaving] = useState(false)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
   const [reloadCount, setReloadCount] = useState(0)
   const [kindFilter, setKindFilter] = useState<'all' | EntryKind>('all')
 
@@ -667,6 +779,38 @@ function HourlyRecords({
     }
   }
 
+  async function deleteRecord(record: HourlyRecordData) {
+    if (!locationName) return
+
+    const key = `${record.kind}-${record.id}`
+    const kindLabel = record.kind === 'produce'
+      ? 'produce'
+      : record.kind === 'waste' ? 'waste' : 'transfer'
+    const confirmed = window.confirm(
+      `Delete this ${kindLabel} record for ${record.entryDate} at ${record.time}? This cannot be undone.`,
+    )
+    if (!confirmed) return
+
+    setDeletingId(key)
+    setMessage('')
+    try {
+      const result = await window.api.hourlySales.deleteRecord({
+        id: record.id,
+        kind: record.kind,
+        locationName,
+      })
+      setRecords((current) => current.filter((item) => item.id !== record.id || item.kind !== record.kind))
+      setMessageType(result.syncStatus === 'synced' ? 'success' : 'error')
+      setMessage(result.message)
+      setReloadCount((count) => count + 1)
+    } catch (error) {
+      setMessageType('error')
+      setMessage(getErrorMessage(error))
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
   const filteredRecords = records
     .filter((record) => kindFilter === 'all' || record.kind === kindFilter)
     .sort((first, second) =>
@@ -678,14 +822,17 @@ function HourlyRecords({
     ring: totals.ring + record.ringQty,
     jpops: totals.jpops + record.jpopsQty,
   }), { shell: 0, ring: 0, jpops: 0 })
-  const tableColSpan = 8
+  const tableColSpan = selectable ? 7 : 8
 
   return (
     <section className="hourly-sales-panel hourly-records-panel" aria-label="Produce and waste records">
       <header className="hourly-records-heading">
         <div>
           <h2>Hourly Transaction Records</h2>
-          <p>{locationName || 'Location unavailable'} · {startDate} to {endDate}</p>
+          <p>
+            {startDate} to {endDate}
+            {selectable && ' · Select a row to edit in the entry card.'}
+          </p>
         </div>
         <div className="hourly-records-controls">
           <label htmlFor="hourly-record-kind-filter">Show</label>
@@ -709,7 +856,7 @@ function HourlyRecords({
       {!loading && !loadError && (
         <div>
           <div className="hourly-sales-table-wrap">
-            <table className="hourly-sales-table hourly-records-table">
+            <table className={`hourly-sales-table hourly-records-table${selectable ? ' hourly-records-table-selectable' : ''}`}>
               <thead>
                 <tr>
                   <th scope="col">Type</th>
@@ -719,7 +866,7 @@ function HourlyRecords({
                   <th scope="col">Ring qty</th>
                   <th scope="col">JPops qty</th>
                   <th scope="col">Remarks</th>
-                  <th scope="col">Actions</th>
+                  {!selectable && <th scope="col">Actions</th>}
                 </tr>
               </thead>
               <tbody>
@@ -727,6 +874,7 @@ function HourlyRecords({
                   const key = `${record.kind}-${record.id}`
                   const isEditing = editingId === key && draft !== null
                   const rowDraft = isEditing ? draft : null
+                  const isSelected = selectedRecord?.id === record.id && selectedRecord.kind === record.kind
                   const timeOptions = record.kind === 'produce'
                     ? ['Retarding', ...timeSlots]
                     : timeSlots
@@ -735,7 +883,26 @@ function HourlyRecords({
                     : record.kind === 'waste' ? ['Proofing', 'Frying', 'Topping'] : ['Transfer']
 
                   return (
-                    <tr key={key} className={isEditing ? 'hourly-records-editing' : undefined}>
+                    <tr
+                      key={key}
+                      className={[
+                        isEditing ? 'hourly-records-editing' : '',
+                        selectable ? 'hourly-records-selectable-row' : '',
+                        isSelected ? 'hourly-records-selected-row' : '',
+                      ].filter(Boolean).join(' ') || undefined}
+                      onClick={selectable ? () => onSelectRecord?.(record) : undefined}
+                      onKeyDown={selectable ? (event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault()
+                          onSelectRecord?.(record)
+                        }
+                      } : undefined}
+                      tabIndex={selectable ? 0 : undefined}
+                      aria-selected={selectable ? isSelected : undefined}
+                      aria-label={selectable
+                        ? `Select ${record.kind} record ${record.id} for ${record.entryDate} at ${record.time}`
+                        : undefined}
+                    >
                       <td>
                         <span className={`hourly-record-kind ${record.kind}`}>
                           {record.kind === 'produce' ? 'Produce' : record.kind === 'waste' ? 'Waste' : 'Transfers'}
@@ -775,25 +942,39 @@ function HourlyRecords({
                           )
                           : record.remarks}
                       </td>
-                      <td className="hourly-record-actions">
-                        {rowDraft
-                          ? (
-                            <>
-                              <button className="hourly-record-action-save" type="button" onClick={() => void saveRecord()} disabled={saving} aria-label="Save record changes" title="Save changes">
-                                <Save size={15} aria-hidden="true" />
-                              </button>
-                              <button className="hourly-record-action-cancel" type="button" disabled={saving} onClick={cancelEditing} aria-label="Cancel editing" title="Cancel">
-                                Cancel
-                              </button>
-                            </>
-                          )
-                          : (
-                            <button className="hourly-record-action-edit" type="button" onClick={() => beginEditing(record)} disabled={editingId !== null} aria-label={`Edit ${record.kind} record ${record.id}`} title="Edit record">
-                              <PenLine size={15} aria-hidden="true" />
-                              Edit
-                            </button>
-                          )}
-                      </td>
+                      {!selectable && (
+                        <td className="hourly-record-actions">
+                          {rowDraft
+                            ? (
+                              <>
+                                <button className="hourly-record-action-save" type="button" onClick={() => void saveRecord()} disabled={saving} aria-label="Save record changes" title="Save changes">
+                                  <Save size={15} aria-hidden="true" />
+                                </button>
+                                <button className="hourly-record-action-cancel" type="button" disabled={saving} onClick={cancelEditing} aria-label="Cancel editing" title="Cancel">
+                                  Cancel
+                                </button>
+                              </>
+                            )
+                            : (
+                              <>
+                                <button className="hourly-record-action-edit" type="button" onClick={() => beginEditing(record)} disabled={editingId !== null || deletingId !== null} aria-label={`Edit ${record.kind} record ${record.id}`} title="Edit record">
+                                  <PenLine size={15} aria-hidden="true" />
+                                  Edit
+                                </button>
+                                <button
+                                  className="hourly-sales-icon-button"
+                                  type="button"
+                                  onClick={() => void deleteRecord(record)}
+                                  disabled={editingId !== null || deletingId !== null}
+                                  aria-label={`Delete ${record.kind} record ${record.id}`}
+                                  title={deletingId === key ? 'Deleting record...' : 'Delete record'}
+                                >
+                                  <Trash2 size={15} aria-hidden="true" />
+                                </button>
+                              </>
+                            )}
+                        </td>
+                      )}
                     </tr>
                   )
                 })}
@@ -811,7 +992,7 @@ function HourlyRecords({
                   <td>{recordTotals.shell.toLocaleString()}</td>
                   <td>{recordTotals.ring.toLocaleString()}</td>
                   <td>{recordTotals.jpops.toLocaleString()}</td>
-                  <td colSpan={2}></td>
+                  <td colSpan={selectable ? 1 : 2}></td>
                 </tr>
               </tfoot>
             </table>
@@ -830,6 +1011,8 @@ type HourlyDailyReportData = Awaited<
 function HourlySalesPage() {
   const { user } = useAuth()
   const [view, setView] = useState<'daily' | 'summary' | 'summary-reports' | 'records' | 'transactions'>('daily')
+  const [entryKind, setEntryKind] = useState<EntryKind>('produce')
+  const [selectedRecord, setSelectedRecord] = useState<HourlyRecordData | null>(null)
   const [startDate, setStartDate] = useState(todayString)
   const [endDate, setEndDate] = useState(todayString)
   const [transactionDate, setTransactionDate] = useState(todayString)
@@ -914,6 +1097,16 @@ function HourlySalesPage() {
     setRefreshCount((count) => count + 1)
   }
 
+  function changeView(nextView: typeof view) {
+    if (nextView !== 'transactions') setSelectedRecord(null)
+    setView(nextView)
+  }
+
+  function selectTransactionRecord(record: HourlyRecordData) {
+    setEntryKind(record.kind)
+    setSelectedRecord({ ...record })
+  }
+
   return (
     <main className="hourly-sales-page">
 
@@ -924,7 +1117,7 @@ function HourlySalesPage() {
             role="tab"
             aria-selected={view === 'daily'}
             className={view === 'daily' ? 'active' : ''}
-            onClick={() => setView('daily')}
+            onClick={() => changeView('daily')}
           >
             <ClipboardList size={16} aria-hidden="true" />
             Hourly details
@@ -934,7 +1127,7 @@ function HourlySalesPage() {
             role="tab"
             aria-selected={view === 'summary'}
             className={view === 'summary' ? 'active' : ''}
-            onClick={() => setView('summary')}
+            onClick={() => changeView('summary')}
           >
             <BarChart3 size={16} aria-hidden="true" />
             Donut summary
@@ -944,7 +1137,7 @@ function HourlySalesPage() {
             role="tab"
             aria-selected={view === 'summary-reports'}
             className={view === 'summary-reports' ? 'active' : ''}
-            onClick={() => setView('summary-reports')}
+            onClick={() => changeView('summary-reports')}
           >
             <BarChart3 size={16} aria-hidden="true" />
             Summary reports
@@ -954,7 +1147,7 @@ function HourlySalesPage() {
             role="tab"
             aria-selected={view === 'records'}
             className={view === 'records' ? 'active' : ''}
-            onClick={() => setView('records')}
+            onClick={() => changeView('records')}
           >
             <ClipboardList size={16} aria-hidden="true" />
             Records
@@ -964,7 +1157,7 @@ function HourlySalesPage() {
             role="tab"
             aria-selected={view === 'transactions'}
             className={view === 'transactions' ? 'active' : ''}
-            onClick={() => setView('transactions')}
+            onClick={() => changeView('transactions')}
           >
             <PenLine size={16} aria-hidden="true" />
             Entry
@@ -982,7 +1175,10 @@ function HourlySalesPage() {
                   aria-label="Transaction date"
                   type="date"
                   value={transactionDate}
-                  onChange={(event) => setTransactionDate(event.target.value)}
+                  onChange={(event) => {
+                    setTransactionDate(event.target.value)
+                    setSelectedRecord(null)
+                  }}
                   required
                 />
               </div>
@@ -1082,12 +1278,19 @@ function HourlySalesPage() {
           <HourlyEntryForm
             businessDate={transactionDate}
             onSaved={handleEntrySaved}
+            selectedRecord={selectedRecord}
+            onSelectionCleared={() => setSelectedRecord(null)}
+            entryKind={entryKind}
+            onKindChange={setEntryKind}
           />
           <HourlyRecords
             startDate={transactionDate}
             endDate={transactionDate}
             locationName={locationName}
             refreshCount={refreshCount}
+            selectable
+            selectedRecord={selectedRecord}
+            onSelectRecord={selectTransactionRecord}
           />
         </div>
       )}

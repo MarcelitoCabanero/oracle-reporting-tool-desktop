@@ -23,6 +23,7 @@ import type {
 } from './maintenance/maintenance.types.js'
 import type {
   CreateHourlyEntriesInput,
+  DeleteHourlyRecordInput,
   HourlyDailyReportInput,
   HourlyRecordsInput,
   UpdateHourlyRecordInput,
@@ -421,6 +422,11 @@ hourlySales: {
   updateRecord: (input: UpdateHourlyRecordInput) =>
     ipcRenderer.invoke(
       'hourly-sales:update-record',
+      input,
+    ),
+  deleteRecord: (input: DeleteHourlyRecordInput) =>
+    ipcRenderer.invoke(
+      'hourly-sales:delete-record',
       input,
     ),
   getSummaryInput: (input: HourlySummaryInputKey) =>

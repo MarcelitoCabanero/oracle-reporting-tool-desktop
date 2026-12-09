@@ -59,6 +59,12 @@ CREATE TABLE [dbo].[dts_summary_input](
 	[waste_dough_grams_shell] [decimal](18, 4) NULL,
 	[waste_frozen_dough_ring] [decimal](18, 4) NULL,
 	[waste_frozen_dough_shell] [decimal](18, 4) NULL,
+	[buffer_we_ring] [decimal](18, 4) NULL,
+	[buffer_we_shell] [decimal](18, 4) NULL,
+	[buffer_wpl_ring] [decimal](18, 4) NULL,
+	[buffer_wpl_shell] [decimal](18, 4) NULL,
+	[buffer_ws_ring] [decimal](18, 4) NULL,
+	[buffer_ws_shell] [decimal](18, 4) NULL,
 	[buffer_jpops_ring] [decimal](18, 4) NULL,
 	[buffer_jpops_shell] [decimal](18, 4) NULL,
 	[created_at] [datetime2](7) NOT NULL,
@@ -72,6 +78,33 @@ CREATE TABLE [dbo].[dts_summary_input](
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON) ON [PRIMARY]
 ) ON [PRIMARY]
 END
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_we_ring') IS NULL
+	ALTER TABLE [dbo].[dts_summary_input] ADD [buffer_we_ring] [decimal](18, 4) NULL
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_we_shell') IS NULL
+	ALTER TABLE [dbo].[dts_summary_input] ADD [buffer_we_shell] [decimal](18, 4) NULL
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_wpl_ring') IS NULL
+	ALTER TABLE [dbo].[dts_summary_input] ADD [buffer_wpl_ring] [decimal](18, 4) NULL
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_wpl_shell') IS NULL
+	ALTER TABLE [dbo].[dts_summary_input] ADD [buffer_wpl_shell] [decimal](18, 4) NULL
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_ws_ring') IS NULL
+	ALTER TABLE [dbo].[dts_summary_input] ADD [buffer_ws_ring] [decimal](18, 4) NULL
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_ws_shell') IS NULL
+	ALTER TABLE [dbo].[dts_summary_input] ADD [buffer_ws_shell] [decimal](18, 4) NULL
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_we_total') IS NOT NULL
+	ALTER TABLE [dbo].[dts_summary_input] DROP COLUMN [buffer_we_total]
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_wpl_total') IS NOT NULL
+	ALTER TABLE [dbo].[dts_summary_input] DROP COLUMN [buffer_wpl_total]
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_ws_total') IS NOT NULL
+	ALTER TABLE [dbo].[dts_summary_input] DROP COLUMN [buffer_ws_total]
 GO
 IF NOT EXISTS (
 	SELECT 1 FROM sys.default_constraints

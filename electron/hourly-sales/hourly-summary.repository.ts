@@ -11,6 +11,9 @@ export const hourlySummaryInputColumns = [
   'staff_meal_ring', 'staff_meal_shell',
   'waste_dough_grams_ring', 'waste_dough_grams_shell',
   'waste_frozen_dough_ring', 'waste_frozen_dough_shell',
+  'buffer_we_ring', 'buffer_we_shell',
+  'buffer_wpl_ring', 'buffer_wpl_shell',
+  'buffer_ws_ring', 'buffer_ws_shell',
   'buffer_jpops_ring', 'buffer_jpops_shell',
 ] as const
 
@@ -52,6 +55,12 @@ const summarySchema = `
       waste_dough_grams_shell DECIMAL(18,4) NULL,
       waste_frozen_dough_ring DECIMAL(18,4) NULL,
       waste_frozen_dough_shell DECIMAL(18,4) NULL,
+      buffer_we_ring DECIMAL(18,4) NULL,
+      buffer_we_shell DECIMAL(18,4) NULL,
+      buffer_wpl_ring DECIMAL(18,4) NULL,
+      buffer_wpl_shell DECIMAL(18,4) NULL,
+      buffer_ws_ring DECIMAL(18,4) NULL,
+      buffer_ws_shell DECIMAL(18,4) NULL,
       buffer_jpops_ring DECIMAL(18,4) NULL,
       buffer_jpops_shell DECIMAL(18,4) NULL,
       created_at DATETIME2(7) NOT NULL CONSTRAINT DF_dts_summary_input_created_at DEFAULT (SYSUTCDATETIME()),
@@ -62,6 +71,24 @@ const summarySchema = `
       CONSTRAINT CK_dts_summary_input_date_range CHECK (date_from <= date_to)
     );
   END;
+  IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_we_ring') IS NULL
+    ALTER TABLE dbo.dts_summary_input ADD buffer_we_ring DECIMAL(18,4) NULL;
+  IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_we_shell') IS NULL
+    ALTER TABLE dbo.dts_summary_input ADD buffer_we_shell DECIMAL(18,4) NULL;
+  IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_we_total') IS NOT NULL
+    ALTER TABLE dbo.dts_summary_input DROP COLUMN buffer_we_total;
+  IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_wpl_ring') IS NULL
+    ALTER TABLE dbo.dts_summary_input ADD buffer_wpl_ring DECIMAL(18,4) NULL;
+  IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_wpl_shell') IS NULL
+    ALTER TABLE dbo.dts_summary_input ADD buffer_wpl_shell DECIMAL(18,4) NULL;
+  IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_wpl_total') IS NOT NULL
+    ALTER TABLE dbo.dts_summary_input DROP COLUMN buffer_wpl_total;
+  IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_ws_ring') IS NULL
+    ALTER TABLE dbo.dts_summary_input ADD buffer_ws_ring DECIMAL(18,4) NULL;
+  IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_ws_shell') IS NULL
+    ALTER TABLE dbo.dts_summary_input ADD buffer_ws_shell DECIMAL(18,4) NULL;
+  IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_ws_total') IS NOT NULL
+    ALTER TABLE dbo.dts_summary_input DROP COLUMN buffer_ws_total;
   IF COL_LENGTH(N'dbo.dts_summary_input', N'sync_id') IS NULL
     ALTER TABLE dbo.dts_summary_input ADD sync_id UNIQUEIDENTIFIER NULL;
   IF COL_LENGTH(N'dbo.dts_summary_input', N'headq_synced_at') IS NULL

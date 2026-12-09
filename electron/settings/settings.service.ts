@@ -508,6 +508,12 @@ const localSummaryInputTableSql = `
       waste_dough_grams_shell DECIMAL(18,4) NULL,
       waste_frozen_dough_ring DECIMAL(18,4) NULL,
       waste_frozen_dough_shell DECIMAL(18,4) NULL,
+      buffer_we_ring DECIMAL(18,4) NULL,
+      buffer_we_shell DECIMAL(18,4) NULL,
+      buffer_wpl_ring DECIMAL(18,4) NULL,
+      buffer_wpl_shell DECIMAL(18,4) NULL,
+      buffer_ws_ring DECIMAL(18,4) NULL,
+      buffer_ws_shell DECIMAL(18,4) NULL,
       buffer_jpops_ring DECIMAL(18,4) NULL,
       buffer_jpops_shell DECIMAL(18,4) NULL,
       created_at DATETIME2(7) NOT NULL CONSTRAINT DF_dts_summary_input_created_at DEFAULT (SYSUTCDATETIME()),
@@ -518,6 +524,24 @@ const localSummaryInputTableSql = `
       CONSTRAINT CK_dts_summary_input_date_range CHECK (date_from <= date_to)
     );
   END;
+  IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_we_ring') IS NULL
+    ALTER TABLE dbo.dts_summary_input ADD buffer_we_ring DECIMAL(18,4) NULL;
+  IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_we_shell') IS NULL
+    ALTER TABLE dbo.dts_summary_input ADD buffer_we_shell DECIMAL(18,4) NULL;
+  IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_we_total') IS NOT NULL
+    ALTER TABLE dbo.dts_summary_input DROP COLUMN buffer_we_total;
+  IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_wpl_ring') IS NULL
+    ALTER TABLE dbo.dts_summary_input ADD buffer_wpl_ring DECIMAL(18,4) NULL;
+  IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_wpl_shell') IS NULL
+    ALTER TABLE dbo.dts_summary_input ADD buffer_wpl_shell DECIMAL(18,4) NULL;
+  IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_wpl_total') IS NOT NULL
+    ALTER TABLE dbo.dts_summary_input DROP COLUMN buffer_wpl_total;
+  IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_ws_ring') IS NULL
+    ALTER TABLE dbo.dts_summary_input ADD buffer_ws_ring DECIMAL(18,4) NULL;
+  IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_ws_shell') IS NULL
+    ALTER TABLE dbo.dts_summary_input ADD buffer_ws_shell DECIMAL(18,4) NULL;
+  IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_ws_total') IS NOT NULL
+    ALTER TABLE dbo.dts_summary_input DROP COLUMN buffer_ws_total;
   IF NOT EXISTS (
     SELECT 1 FROM sys.indexes
     WHERE object_id = OBJECT_ID(N'dbo.dts_summary_input') AND name = N'UX_dts_summary_input_period'

@@ -6,7 +6,7 @@
   "type": "module",
   "main": "electron-build/main.js",
   "scripts": {
-    "dev": "concurrently -k --success first \"vite\" \"wait-on http://localhost:5173 && npm run electron:dev\"",
+    "dev": "concurrently -k --success first \"vite\" \"wait-on http://localhost:5172 && npm run electron:dev\"",
     "electron:dev": "tsc -p tsconfig.electron.json && electron .",
     "build": "tsc -b && vite build && tsc -p tsconfig.electron.json",
     "dist:win": "npm run build && electron-builder --win nsis",

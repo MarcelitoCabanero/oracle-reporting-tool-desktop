@@ -10,6 +10,7 @@ import { runDatabaseMigrations } from '../database/migrations.js'
 
 import type {
   CreateHourlyEntriesInput,
+  DeleteHourlyRecordInput,
   HourlyDailyReportInput,
   HourlyRecord,
   HourlyRecordsInput,
@@ -202,6 +203,22 @@ async function ensureTable(pool: sql.ConnectionPool): Promise<void> {
   await pool.request().query(hourlyEntrySchema)
 }
 
+const hourlyEntryDeletionOutboxSchema = `
+  IF OBJECT_ID(N'dbo.dts_hourly_entry_deletion_outbox', N'U') IS NULL
+  BEGIN
+    CREATE TABLE dbo.dts_hourly_entry_deletion_outbox (
+      sync_id UNIQUEIDENTIFIER NOT NULL
+        CONSTRAINT PK_dts_hourly_entry_deletion_outbox PRIMARY KEY,
+      created_at DATETIME2(7) NOT NULL
+        CONSTRAINT DF_dts_hourly_entry_deletion_outbox_created_at DEFAULT (SYSUTCDATETIME())
+    );
+  END;
+`
+
+async function ensureDeletionOutbox(pool: sql.ConnectionPool): Promise<void> {
+  await pool.request().query(hourlyEntryDeletionOutboxSchema)
+}
+
 let syncingEntries: Promise<number> | null = null
 let hourlyReadyTarget: string | null = null
 
@@ -227,6 +244,7 @@ async function syncPendingHourlyEntriesOnce(syncIds?: string[]): Promise<number>
   const localPool = await getLocalDbPool()
   await ensureTable(localPool)
   const hourlyPool = await ensureHourlyTable()
+  await syncPendingHourlyEntryDeletions(localPool, hourlyPool)
 
   const pendingRequest = localPool.request()
   const syncIdParameters = syncIds?.map((syncId, index) => {
@@ -388,6 +406,31 @@ async function syncPendingHourlyEntriesOnce(syncIds?: string[]): Promise<number>
   return Number(remainingResult.recordset[0]?.pendingCount ?? 0)
 }
 
+async function syncPendingHourlyEntryDeletions(
+  localPool: sql.ConnectionPool,
+  hourlyPool: sql.ConnectionPool,
+): Promise<void> {
+  await ensureDeletionOutbox(localPool)
+  const result = await localPool.request().query<{ syncId: string }>(`
+    SELECT CONVERT(VARCHAR(36), sync_id) AS syncId
+    FROM dbo.dts_hourly_entry_deletion_outbox
+    ORDER BY created_at, sync_id
+  `)
+
+  for (const { syncId } of result.recordset) {
+    try {
+      await hourlyPool.request()
+        .input('syncId', sql.UniqueIdentifier, syncId)
+        .query('DELETE FROM dbo.dts_hourly_entry WHERE sync_id = @syncId')
+      await localPool.request()
+        .input('syncId', sql.UniqueIdentifier, syncId)
+        .query('DELETE FROM dbo.dts_hourly_entry_deletion_outbox WHERE sync_id = @syncId')
+    } catch (error) {
+      console.error(`Unable to sync hourly record deletion ${syncId} to OracleDB.`, error)
+    }
+  }
+}
+
 async function ensureHourlyTable(): Promise<sql.ConnectionPool> {
   const config = await getDatabaseSqlConfig('hourly')
   const target = `${config.server}/${config.database}`
@@ -493,6 +536,84 @@ export async function updateHourlyRecord(
     [syncId],
     'The POS record was updated, but OracleDB sync failed.',
   )
+}
+
+export async function deleteHourlyRecord(
+  input: DeleteHourlyRecordInput,
+): Promise<boolean> {
+  const pool = await getLocalDbPool()
+  await ensureTable(pool)
+  await ensureDeletionOutbox(pool)
+
+  const transaction = new sql.Transaction(pool)
+  await transaction.begin()
+  let syncId: string
+
+  try {
+    const record = await new sql.Request(transaction)
+      .input('id', sql.Int, input.id)
+      .input('category', sql.VarChar(10), input.kind)
+      .input('locationName', sql.VarChar(50), input.locationName)
+      .query<{ syncId: string }>(`
+        SELECT CONVERT(VARCHAR(36), sync_id) AS syncId
+        FROM dbo.dts_hourly_entry WITH (UPDLOCK, HOLDLOCK)
+        WHERE entry_id = @id
+          AND category = @category
+          AND locationname = @locationName
+      `)
+
+    syncId = record.recordset[0]?.syncId
+    if (!syncId) {
+      throw new Error('The record was not found or is no longer available for this location. Refresh the records and try again.')
+    }
+
+    await new sql.Request(transaction)
+      .input('syncId', sql.UniqueIdentifier, syncId)
+      .query(`
+        INSERT INTO dbo.dts_hourly_entry_deletion_outbox (sync_id)
+        VALUES (@syncId)
+      `)
+
+    const deleted = await new sql.Request(transaction)
+      .input('id', sql.Int, input.id)
+      .input('category', sql.VarChar(10), input.kind)
+      .input('locationName', sql.VarChar(50), input.locationName)
+      .input('syncId', sql.UniqueIdentifier, syncId)
+      .query(`
+        DELETE FROM dbo.dts_hourly_entry
+        WHERE entry_id = @id
+          AND category = @category
+          AND locationname = @locationName
+          AND sync_id = @syncId
+      `)
+
+    if (deleted.rowsAffected[0] !== 1) {
+      throw new Error('The record changed before it could be deleted. Refresh the records and try again.')
+    }
+
+    await transaction.commit()
+  } catch (error) {
+    await transaction.rollback().catch(() => undefined)
+    throw error
+  }
+
+  try {
+    await syncPendingHourlyEntries([syncId])
+  } catch (error) {
+    console.error(`Unable to sync hourly record deletion ${syncId} to OracleDB.`, error)
+  }
+
+  const pending = await pool.request()
+    .input('syncId', sql.UniqueIdentifier, syncId)
+    .query<{ pending: number }>(`
+      SELECT CASE WHEN EXISTS (
+        SELECT 1
+        FROM dbo.dts_hourly_entry_deletion_outbox
+        WHERE sync_id = @syncId
+      ) THEN 1 ELSE 0 END AS pending
+    `)
+
+  return Number(pending.recordset[0]?.pending ?? 0) === 1
 }
 
 export async function loadHourlyReportSources(
