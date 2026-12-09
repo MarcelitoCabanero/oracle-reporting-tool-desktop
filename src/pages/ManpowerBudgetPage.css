@@ -1,0 +1,396 @@
+.mp-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.mp-num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Store header strip */
+.mp-store-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.mp-store-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 0.5rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  background: var(--app-bg);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+/* Horizontal Ledger Strip */
+.mp-ledger-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--app-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+
+.mp-ledger-cell {
+  padding: 0.9rem 1.15rem;
+  border-right: 1px solid var(--border-color);
+  min-width: 0;
+}
+
+.mp-ledger-cell:last-child {
+  border-right: 0;
+}
+
+.mp-ledger-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-secondary);
+  margin-bottom: 0.25rem;
+}
+
+.mp-ledger-value {
+  font-size: 1.32rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.mp-ledger-sub {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  margin-top: 0.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Surface panel */
+.mp-panel {
+  background: var(--app-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+
+.mp-panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.15rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.mp-subtoolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.65rem 1.15rem;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--app-bg);
+}
+
+/* Status pills */
+.mp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mp-pill-ok {
+  background: rgba(22, 163, 74, 0.12);
+  color: #15803d;
+}
+
+.mp-pill-warn {
+  background: rgba(217, 119, 6, 0.14);
+  color: #b45309;
+}
+
+.mp-pill-breach {
+  background: rgba(220, 38, 38, 0.12);
+  color: #b91c1c;
+}
+
+.mp-pill-neutral {
+  background: rgba(100, 116, 139, 0.12);
+  color: var(--text-secondary);
+}
+
+.mp-pill-tier {
+  background: rgba(255, 107, 26, 0.12);
+  color: var(--brand-orange-dark);
+}
+
+/* Banners */
+.mp-banners {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem 1.15rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.mp-banners:empty {
+  display: none;
+}
+
+.mp-lock-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.6rem;
+  background: rgba(217, 119, 6, 0.1);
+  border: 1px solid rgba(217, 119, 6, 0.35);
+  color: #92400e;
+  font-size: 0.84rem;
+}
+
+.mp-setup-card {
+  background: var(--app-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 0.75rem;
+  padding: 2.25rem 1.5rem;
+  text-align: center;
+}
+
+.mp-setup-icon {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--brand-orange-soft);
+  color: var(--brand-orange);
+  margin-bottom: 0.85rem;
+}
+
+/* Sticky 31-day Man-Hours Grid */
+.mp-table-wrap {
+  overflow-x: auto;
+  overflow-y: auto;
+  max-height: 62vh;
+}
+
+.mp-table {
+  width: 100%;
+  margin-bottom: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.82rem;
+}
+
+.mp-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--app-bg);
+  color: var(--text-secondary);
+  font-size: 0.71rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-bottom: 1px solid var(--border-color);
+  padding: 0.55rem 0.6rem;
+  white-space: nowrap;
+}
+
+.mp-table tbody td {
+  padding: 0.42rem 0.6rem;
+  border-bottom: 1px solid var(--border-color);
+  vertical-align: middle;
+  color: var(--text-primary);
+  background: var(--app-surface);
+}
+
+.mp-table tbody tr:hover td {
+  background: rgba(255, 107, 26, 0.04);
+}
+
+.mp-table tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  background: var(--app-bg);
+  border-top: 2px solid var(--border-color);
+  font-weight: 700;
+  padding: 0.55rem 0.6rem;
+  color: var(--text-primary);
+}
+
+.mp-sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--app-surface);
+  border-right: 1px solid var(--border-color);
+}
+
+.mp-table thead th.mp-sticky-col,
+.mp-table tfoot td.mp-sticky-col {
+  z-index: 4;
+  background: var(--app-bg);
+}
+
+.mp-row-unencoded td,
+.mp-row-unencoded td.mp-sticky-col {
+  background: rgba(220, 38, 38, 0.065) !important;
+}
+
+.mp-cell-exceeds {
+  background: rgba(217, 119, 6, 0.14) !important;
+}
+
+/* Inline MR & Remarks inputs */
+.mp-num-input {
+  width: 3.45rem;
+  padding: 0.2rem 0.35rem;
+  font-size: 0.8rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--border-color);
+  border-radius: 0.35rem;
+  background: var(--app-surface);
+  color: var(--text-primary);
+  -moz-appearance: textfield;
+}
+
+.mp-num-input::-webkit-outer-spin-button,
+.mp-num-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.mp-num-input:focus {
+  outline: none;
+  border-color: var(--brand-orange);
+  box-shadow: 0 0 0 2px rgba(255, 107, 26, 0.18);
+}
+
+.mp-num-input:disabled {
+  opacity: 0.65;
+  background: var(--app-bg);
+  cursor: not-allowed;
+}
+
+.mp-remarks-input {
+  min-width: 145px;
+  font-size: 0.78rem;
+}
+
+.mp-dirty-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--brand-orange);
+}
+
+/* Dark theme overrides */
+html[data-theme='dark'] .mp-pill-ok {
+  background: rgba(34, 197, 94, 0.18);
+  color: #86efac;
+}
+
+html[data-theme='dark'] .mp-pill-warn {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fcd34d;
+}
+
+html[data-theme='dark'] .mp-pill-breach {
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+}
+
+html[data-theme='dark'] .mp-pill-tier {
+  background: rgba(255, 145, 77, 0.2);
+  color: #fdba74;
+}
+
+html[data-theme='dark'] .mp-lock-banner {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.38);
+  color: #fcd34d;
+}
+
+html[data-theme='dark'] .mp-table thead th,
+html[data-theme='dark'] .mp-table tfoot td,
+html[data-theme='dark'] .mp-table thead th.mp-sticky-col,
+html[data-theme='dark'] .mp-table tfoot td.mp-sticky-col {
+  background: #161e26;
+}
+
+html[data-theme='dark'] .mp-table tbody td,
+html[data-theme='dark'] .mp-sticky-col {
+  background: var(--app-surface);
+}
+
+html[data-theme='dark'] .mp-table tbody tr:hover td {
+  background: rgba(255, 145, 77, 0.06);
+}
+
+html[data-theme='dark'] .mp-row-unencoded td,
+html[data-theme='dark'] .mp-row-unencoded td.mp-sticky-col {
+  background: rgba(239, 68, 68, 0.14) !important;
+}
+
+html[data-theme='dark'] .mp-cell-exceeds {
+  background: rgba(245, 158, 11, 0.22) !important;
+}
+
+html[data-theme='dark'] .mp-subtoolbar {
+  background: #161e26;
+}
+
+@media (max-width: 1100px) {
+  .mp-ledger-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mp-ledger-cell:nth-child(2) {
+    border-right: 0;
+  }
+
+  .mp-ledger-cell:nth-child(1),
+  .mp-ledger-cell:nth-child(2) {
+    border-bottom: 1px solid var(--border-color);
+  }
+}
+
+@media (max-width: 640px) {
+  .mp-ledger-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .mp-ledger-cell {
+    border-right: 0;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .mp-ledger-cell:last-child {
+    border-bottom: 0;
+  }
+}

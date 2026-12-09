@@ -16,6 +16,7 @@ import RofPage from './pages/RofPage'
 import DepositPage from './pages/DepositPage'
 import MenuItemPage from './pages/MenuItemPage.tsx'
 import SalesTargetPage from './pages/SalesTargetPage.tsx'
+import ManpowerBudgetPage from './pages/ManpowerBudgetPage'
 import InsightPage from './pages/InsightPage.tsx'
 import PosJournalPage from './pages/PosJournalPage.tsx'
 import SystemSalesPage from './features/system-sales/SystemSalesPage'
@@ -495,6 +496,9 @@ function App() {
 
       case 'sales-target':
         return <SalesTargetPage />
+
+      case 'manpower-budget':
+        return <ManpowerBudgetPage />
 
       case 'pos-journal':
         return <PosJournalPage />
