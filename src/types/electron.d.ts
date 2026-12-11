@@ -755,6 +755,7 @@ declare global {
           Promise<string>
         getUpdateStatus: () => Promise<AppUpdateStatus>
         getUpdateProgress: () => Promise<AppUpdateProgress | null>
+        checkForUpdates: () => Promise<AppUpdateStatus>
         installUpdate: () => Promise<void>
         retryUpdate: () => Promise<void>
         onUpdateStatus: (callback: (status: AppUpdateStatus) => void) => () => void

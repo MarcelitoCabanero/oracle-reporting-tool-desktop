@@ -261,7 +261,7 @@ function App() {
   const [checkingNotifications, setCheckingNotifications] = useState(false)
   const [lastCheckedAt, setLastCheckedAt] = useState<Date | null>(null)
   const [maintenanceAutoLoadTrigger, setMaintenanceAutoLoadTrigger] = useState(0)
-  const [updateStatus, setUpdateStatus] = useState<AppUpdateStatus>('idle')
+  const [updateStatus, setUpdateStatus] = useState<AppUpdateStatus>('checking')
   const [updateProgress, setUpdateProgress] = useState<AppUpdateProgress | null>(null)
   const [updateActionError, setUpdateActionError] = useState('')
   const [updateActionInProgress, setUpdateActionInProgress] = useState(false)
@@ -312,6 +312,19 @@ function App() {
       unsubscribeProgress()
     }
   }, [])
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      return
+    }
+
+    void window.api.app.checkForUpdates()
+      .then(setUpdateStatus)
+      .catch((error: unknown) => {
+        console.error('Unable to check for application updates from the login screen:', error)
+        setUpdateStatus('idle')
+      })
+  }, [isAuthenticated])
 
   async function installRequiredUpdate() {
     setUpdateActionInProgress(true)
@@ -455,10 +468,11 @@ function App() {
   }, [theme])
 
   if (
-    updateStatus === 'available' ||
-    updateStatus === 'downloading' ||
-    updateStatus === 'ready' ||
-    updateStatus === 'error'
+    isAuthenticated &&
+    (updateStatus === 'available' ||
+      updateStatus === 'downloading' ||
+      updateStatus === 'ready' ||
+      updateStatus === 'error')
   ) {
     return (
       <RequiredUpdateScreen
@@ -539,7 +553,15 @@ case 'deposit':
   }
 
   if (!isAuthenticated) {
-    return <LoginPage />
+    return (
+      <LoginPage
+        updateStatus={updateStatus}
+        updateActionError={updateActionError}
+        updateActionInProgress={updateActionInProgress}
+        onInstallUpdate={() => void installRequiredUpdate()}
+        onRetryUpdate={() => void retryRequiredUpdate()}
+      />
+    )
   }
 
   return (

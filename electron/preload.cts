@@ -71,6 +71,7 @@ contextBridge.exposeInMainWorld('api', {
     getVersion: () => ipcRenderer.invoke('app:get-version'),
     getUpdateStatus: () => ipcRenderer.invoke('app:get-update-status') as Promise<AppUpdateStatus>,
     getUpdateProgress: () => ipcRenderer.invoke('app:get-update-progress') as Promise<AppUpdateProgress | null>,
+    checkForUpdates: () => ipcRenderer.invoke('app:check-for-updates') as Promise<AppUpdateStatus>,
     installUpdate: () => ipcRenderer.invoke('app:install-update'),
     retryUpdate: () => ipcRenderer.invoke('app:retry-update'),
     onUpdateStatus: (callback: (status: AppUpdateStatus) => void) => {

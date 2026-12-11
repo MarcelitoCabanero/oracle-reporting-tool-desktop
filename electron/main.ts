@@ -143,6 +143,11 @@ ipcMain.handle('app:get-update-status', () => appUpdateStatus)
 
 ipcMain.handle('app:get-update-progress', () => appUpdateProgress)
 
+ipcMain.handle('app:check-for-updates', async () => {
+  await checkForUpdates()
+  return appUpdateStatus
+})
+
 ipcMain.handle('app:install-update', () => {
   if (!app.isPackaged) {
     throw new Error('Application updates are only available in the installed app.')
@@ -283,7 +288,6 @@ app.whenReady().then(async () => {
       sendUpdateStatus(updateFound ? 'error' : 'idle')
     })
 
-    setTimeout(checkForUpdates, 3000)
     setInterval(checkForUpdates, updateCheckIntervalMs)
   }
 
