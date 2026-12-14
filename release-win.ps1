@@ -363,14 +363,41 @@ try {
             $Repo,
             "--title",
             "Oracle Reporting Tool $Tag",
-            "--generate-notes"
+            "--generate-notes",
+            "--draft"
         )
 
-        Write-Host "`nGitHub Release created successfully." -ForegroundColor Green
+        Write-Host "`nGitHub draft release created successfully." -ForegroundColor Green
     }
     else {
 
         Write-Host "GitHub Release $Tag already exists. Reusing it." -ForegroundColor Green
+
+        $ExistingReleaseIsDraft = @(
+            Invoke-CommandChecked "gh" @(
+                "release",
+                "view",
+                $Tag,
+                "--repo",
+                $Repo,
+                "--json",
+                "isDraft",
+                "--jq",
+                ".isDraft"
+            )
+        )
+
+        if ($ExistingReleaseIsDraft -notcontains "true") {
+            Write-Host "Moving the existing release to draft while its assets are refreshed..." -ForegroundColor Yellow
+            Invoke-CommandChecked "gh" @(
+                "release",
+                "edit",
+                $Tag,
+                "--repo",
+                $Repo,
+                "--draft"
+            )
+        }
     }
 
     # 14. UPLOAD INSTALLER, BLOCKMAP AND UPDATE METADATA
@@ -420,6 +447,37 @@ try {
     }
 
     Write-Host "Verified release assets: $($RequiredAssets -join ', ')" -ForegroundColor Green
+
+    Write-Host "`nPublishing the verified release..." -ForegroundColor Yellow
+
+    Invoke-CommandChecked "gh" @(
+        "release",
+        "edit",
+        $Tag,
+        "--repo",
+        $Repo,
+        "--draft=false"
+    )
+
+    $ReleaseIsDraft = @(
+        Invoke-CommandChecked "gh" @(
+            "release",
+            "view",
+            $Tag,
+            "--repo",
+            $Repo,
+            "--json",
+            "isDraft",
+            "--jq",
+            ".isDraft"
+        )
+    )
+
+    if ($ReleaseIsDraft -contains "true") {
+        throw "GitHub release $Tag is still a draft after publishing."
+    }
+
+    Write-Host "Release $Tag is published and ready for update checks." -ForegroundColor Green
 
     # 16. SUCCESS
 
