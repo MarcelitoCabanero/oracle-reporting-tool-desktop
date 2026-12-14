@@ -40,7 +40,14 @@ function Invoke-CommandChecked {
     $ErrorActionPreference = "Continue"
 
     try {
-        $Output = & $Command @Arguments 2>&1
+        $Output = & $Command @Arguments 2>&1 | ForEach-Object {
+            if ($_ -is [System.Management.Automation.ErrorRecord]) {
+                $_.Exception.Message
+            }
+            else {
+                $_
+            }
+        }
         $ExitCode = $LASTEXITCODE
     }
     finally {
@@ -76,7 +83,14 @@ function Get-GitHubRelease {
     $ErrorActionPreference = "Continue"
 
     try {
-        $Output = & gh api $Endpoint 2>&1
+        $Output = & gh api $Endpoint 2>&1 | ForEach-Object {
+            if ($_ -is [System.Management.Automation.ErrorRecord]) {
+                $_.Exception.Message
+            }
+            else {
+                $_
+            }
+        }
         $ExitCode = $LASTEXITCODE
     }
     finally {
@@ -315,6 +329,16 @@ try {
         throw "latest.yml not found. Electron auto-update metadata was not generated."
     }
 
+    $LatestYmlContent = Get-Content $LatestYml -Raw
+    $ExpectedInstallerName = [regex]::Escape($Installer.Name)
+
+    if (
+        $LatestYmlContent -notmatch "(?m)^[ \t]*-[ \t]+url:[ \t]*$ExpectedInstallerName[ \t]*$" -or
+        $LatestYmlContent -notmatch "(?m)^path:[ \t]*$ExpectedInstallerName[ \t]*$"
+    ) {
+        throw "latest.yml does not reference the installer filename '$($Installer.Name)'. Check the electron-builder artifactName setting."
+    }
+
     Write-Host "`nRelease files found:" -ForegroundColor Green
     Write-Host "Installer : $($Installer.Name)" -ForegroundColor Green
     Write-Host "Blockmap  : $([System.IO.Path]::GetFileName($BlockmapPath))" -ForegroundColor Green
@@ -369,13 +393,33 @@ try {
 
     Write-Host "`nVerifying published GitHub Release..." -ForegroundColor Yellow
 
-    Invoke-CommandChecked "gh" @(
-        "release",
-        "view",
-        $Tag,
-        "--repo",
-        $Repo
+    $PublishedAssets = @(
+        Invoke-CommandChecked "gh" @(
+            "release",
+            "view",
+            $Tag,
+            "--repo",
+            $Repo,
+            "--json",
+            "assets",
+            "--jq",
+            ".assets[].name"
+        )
     )
+
+    $RequiredAssets = @(
+        $Installer.Name,
+        [System.IO.Path]::GetFileName($BlockmapPath),
+        "latest.yml"
+    )
+
+    foreach ($RequiredAsset in $RequiredAssets) {
+        if ($PublishedAssets -notcontains $RequiredAsset) {
+            throw "GitHub release is missing the expected asset '$RequiredAsset'."
+        }
+    }
+
+    Write-Host "Verified release assets: $($RequiredAssets -join ', ')" -ForegroundColor Green
 
     # 16. SUCCESS
 

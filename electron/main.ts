@@ -336,7 +336,13 @@ ipcMain.handle('app:retry-update', async () => {
     throw new Error('There is no required application update to retry.')
   }
 
-  await checkForUpdates()
+  if (appUpdateStatus === 'downloading') {
+    throw new Error('The application update is already downloading.')
+  }
+
+  sendUpdateProgress(null)
+  sendUpdateStatus('downloading')
+  await autoUpdater.downloadUpdate()
 })
 
 registerAuthIpc()
