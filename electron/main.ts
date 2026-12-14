@@ -35,8 +35,10 @@ const __dirname = path.dirname(__filename)
 
 let mainWindow: BrowserWindow | null = null
 const { autoUpdater } = updater
-const updateCheckIntervalMs = 5 * 60 * 1000
+const updateCheckIntervalMs = 60 * 1000
+const updateCheckDebounceMs = 15 * 1000
 let updateCheckInFlight = false
+let lastUpdateCheckAt = 0
 
 type AppUpdateStatus =
   | 'checking'
@@ -86,9 +88,11 @@ function sendUpdateProgress(progress: AppUpdateProgress | null) {
 }
 
 async function checkForUpdates() {
+  const now = Date.now()
   if (
     !app.isPackaged ||
     updateCheckInFlight ||
+    now - lastUpdateCheckAt < updateCheckDebounceMs ||
     appUpdateStatus === 'available' ||
     appUpdateStatus === 'downloading' ||
     appUpdateStatus === 'ready'
@@ -97,6 +101,7 @@ async function checkForUpdates() {
   }
 
   updateCheckInFlight = true
+  lastUpdateCheckAt = now
   try {
     await autoUpdater.checkForUpdates()
   } catch (error) {
@@ -105,6 +110,54 @@ async function checkForUpdates() {
   } finally {
     updateCheckInFlight = false
   }
+}
+
+function initializeAutoUpdater() {
+  if (!app.isPackaged) {
+    return
+  }
+
+  autoUpdater.autoDownload = true
+  autoUpdater.autoInstallOnAppQuit = true
+  autoUpdater.on('checking-for-update', () => {
+    if (!updateFound) {
+      sendUpdateStatus('checking')
+    }
+  })
+  autoUpdater.on('update-available', () => {
+    updateFound = true
+    sendUpdateStatus('available')
+  })
+  autoUpdater.on('download-progress', (progressInfo) => {
+    sendUpdateStatus('downloading')
+    sendUpdateProgress({
+      percent: Number.isFinite(progressInfo.percent)
+        ? Math.min(100, Math.max(0, progressInfo.percent))
+        : 0,
+      transferred: Number(progressInfo.transferred) || 0,
+      total: Number(progressInfo.total) || 0,
+      bytesPerSecond: Number(progressInfo.bytesPerSecond) || 0,
+    })
+  })
+  autoUpdater.on('update-downloaded', () => {
+    sendUpdateProgress({
+      percent: 100,
+      transferred: appUpdateProgress?.total ?? 0,
+      total: appUpdateProgress?.total ?? 0,
+      bytesPerSecond: 0,
+    })
+    sendUpdateStatus('ready')
+  })
+  autoUpdater.on('update-not-available', () => {
+    sendUpdateStatus(updateFound ? 'error' : 'idle')
+  })
+  autoUpdater.on('error', (error) => {
+    console.error('Application update check failed:', error)
+    sendUpdateStatus(updateFound ? 'error' : 'idle')
+  })
+
+  void checkForUpdates()
+  setInterval(checkForUpdates, updateCheckIntervalMs)
 }
 
 function createWindow() {
@@ -242,59 +295,21 @@ ipcMain.handle('pos-journal:export-pdf', async (_event, checkNumber: string) => 
 
 app.whenReady().then(async () => {
   app.setAppUserModelId('com.cfi.oracle-reporting-tool')
+  initializeAutoUpdater()
+  app.on('browser-window-focus', () => {
+    void checkForUpdates()
+  })
   await runConfiguredDatabaseMigrations()
   createWindow()
   setInterval(() => void runConfiguredDatabaseMigrations(), 60_000)
   retryPendingHourlySync()
   setInterval(retryPendingHourlySync, 60_000)
 
-  if (app.isPackaged) {
-    autoUpdater.autoDownload = true
-    autoUpdater.autoInstallOnAppQuit = true
-    autoUpdater.on('checking-for-update', () => {
-      if (!updateFound) {
-        sendUpdateStatus('checking')
-      }
-    })
-    autoUpdater.on('update-available', () => {
-      updateFound = true
-      sendUpdateStatus('available')
-    })
-    autoUpdater.on('download-progress', (progressInfo) => {
-      sendUpdateStatus('downloading')
-      sendUpdateProgress({
-        percent: Number.isFinite(progressInfo.percent)
-          ? Math.min(100, Math.max(0, progressInfo.percent))
-          : 0,
-        transferred: Number(progressInfo.transferred) || 0,
-        total: Number(progressInfo.total) || 0,
-        bytesPerSecond: Number(progressInfo.bytesPerSecond) || 0,
-      })
-    })
-    autoUpdater.on('update-downloaded', () => {
-      sendUpdateProgress({
-        percent: 100,
-        transferred: appUpdateProgress?.total ?? 0,
-        total: appUpdateProgress?.total ?? 0,
-        bytesPerSecond: 0,
-      })
-      sendUpdateStatus('ready')
-    })
-    autoUpdater.on('update-not-available', () => {
-      sendUpdateStatus(updateFound ? 'error' : 'idle')
-    })
-    autoUpdater.on('error', (error) => {
-      console.error('Application update check failed:', error)
-      sendUpdateStatus(updateFound ? 'error' : 'idle')
-    })
-
-    setInterval(checkForUpdates, updateCheckIntervalMs)
-  }
-
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createWindow()
     }
+    void checkForUpdates()
   })
 })
 
