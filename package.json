@@ -2,7 +2,7 @@
   "name": "oracle-reporting-tool-desktop",
   "description": "Oracle Reporting Tool desktop application",
   "private": true,
-  "version": "1.1.47",
+  "version": "1.1.48",
   "type": "module",
   "main": "electron-build/main.js",
   "scripts": {
@@ -11,7 +11,7 @@
     "build": "tsc -b && vite build && tsc -p tsconfig.electron.json",
     "configure:update-notifications": "node scripts/write-update-notification-config.mjs",
     "dist:win": "npm run build && npm run configure:update-notifications && electron-builder --win nsis",
-    "release:win": "npm run build && npm run configure:update-notifications && electron-builder --win nsis --publish always",
+    "release:win": "powershell -NoProfile -ExecutionPolicy Bypass -File ./release-win.ps1",
     "lint": "eslint .",
     "preview": "vite preview"
   },
