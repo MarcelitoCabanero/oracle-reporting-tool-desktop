@@ -71,6 +71,7 @@ contextBridge.exposeInMainWorld('api', {
     getVersion: () => ipcRenderer.invoke('app:get-version'),
     getUpdateStatus: () => ipcRenderer.invoke('app:get-update-status') as Promise<AppUpdateStatus>,
     getUpdateProgress: () => ipcRenderer.invoke('app:get-update-progress') as Promise<AppUpdateProgress | null>,
+    getUpdateVersion: () => ipcRenderer.invoke('app:get-update-version') as Promise<string | null>,
     checkForUpdates: () => ipcRenderer.invoke('app:check-for-updates') as Promise<AppUpdateStatus>,
     installUpdate: () => ipcRenderer.invoke('app:install-update'),
     retryUpdate: () => ipcRenderer.invoke('app:retry-update'),
@@ -83,6 +84,11 @@ contextBridge.exposeInMainWorld('api', {
       const listener = (_event: Electron.IpcRendererEvent, progress: AppUpdateProgress | null) => callback(progress)
       ipcRenderer.on('app:update-progress', listener)
       return () => ipcRenderer.removeListener('app:update-progress', listener)
+    },
+    onUpdateVersion: (callback: (version: string | null) => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, version: string | null) => callback(version)
+      ipcRenderer.on('app:update-version', listener)
+      return () => ipcRenderer.removeListener('app:update-version', listener)
     },
   },
 

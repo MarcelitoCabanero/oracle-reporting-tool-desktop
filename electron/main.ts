@@ -57,6 +57,7 @@ interface AppUpdateProgress {
 
 let appUpdateStatus: AppUpdateStatus = 'idle'
 let appUpdateProgress: AppUpdateProgress | null = null
+let availableUpdateVersion: string | null = null
 let updateFound = false
 
 async function runConfiguredDatabaseMigrations() {
@@ -124,8 +125,10 @@ function initializeAutoUpdater() {
       sendUpdateStatus('checking')
     }
   })
-  autoUpdater.on('update-available', () => {
+  autoUpdater.on('update-available', (updateInfo) => {
     updateFound = true
+    availableUpdateVersion = updateInfo.version
+    mainWindow?.webContents.send('app:update-version', availableUpdateVersion)
     sendUpdateStatus('available')
   })
   autoUpdater.on('download-progress', (progressInfo) => {
@@ -195,6 +198,8 @@ ipcMain.handle('app:get-version', () => {
 ipcMain.handle('app:get-update-status', () => appUpdateStatus)
 
 ipcMain.handle('app:get-update-progress', () => appUpdateProgress)
+
+ipcMain.handle('app:get-update-version', () => availableUpdateVersion)
 
 ipcMain.handle('app:check-for-updates', async () => {
   await checkForUpdates()

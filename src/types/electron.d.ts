@@ -755,11 +755,13 @@ declare global {
           Promise<string>
         getUpdateStatus: () => Promise<AppUpdateStatus>
         getUpdateProgress: () => Promise<AppUpdateProgress | null>
+        getUpdateVersion: () => Promise<string | null>
         checkForUpdates: () => Promise<AppUpdateStatus>
         installUpdate: () => Promise<void>
         retryUpdate: () => Promise<void>
         onUpdateStatus: (callback: (status: AppUpdateStatus) => void) => () => void
         onUpdateProgress: (callback: (progress: AppUpdateProgress | null) => void) => () => void
+        onUpdateVersion: (callback: (version: string | null) => void) => () => void
       }
 
       auth: {
