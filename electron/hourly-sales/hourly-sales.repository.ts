@@ -167,6 +167,10 @@ const hourlyEntrySchema = `
   END;
   IF COL_LENGTH(N'dbo.dts_hourly_entry', N'sync_id') IS NULL
     ALTER TABLE dbo.dts_hourly_entry ADD sync_id UNIQUEIDENTIFIER NULL;
+  IF COL_LENGTH(N'dbo.dts_hourly_entry', N'source_entry_id') IS NULL
+    ALTER TABLE dbo.dts_hourly_entry ADD source_entry_id INT NULL;
+  IF COL_LENGTH(N'dbo.dts_hourly_entry', N'source_device_id') IS NULL
+    ALTER TABLE dbo.dts_hourly_entry ADD source_device_id UNIQUEIDENTIFIER NULL;
   IF COL_LENGTH(N'dbo.dts_hourly_entry', N'headq_synced_at') IS NULL
     ALTER TABLE dbo.dts_hourly_entry ADD headq_synced_at DATETIME2(7) NULL;
   IF COL_LENGTH(N'dbo.dts_hourly_entry', N'headq_sync_error') IS NULL
@@ -191,6 +195,14 @@ const hourlyEntrySchema = `
   IF NOT EXISTS (
     SELECT 1 FROM sys.indexes
     WHERE object_id = OBJECT_ID(N'dbo.dts_hourly_entry')
+      AND name = N'UX_dts_hourly_entry_source_entry'
+  )
+    CREATE UNIQUE INDEX UX_dts_hourly_entry_source_entry
+      ON dbo.dts_hourly_entry(source_device_id, source_entry_id)
+      WHERE source_entry_id IS NOT NULL;
+  IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE object_id = OBJECT_ID(N'dbo.dts_hourly_entry')
       AND name = N'UQ_dts_hourly_entry_location_time_category'
   )
     CREATE UNIQUE INDEX UQ_dts_hourly_entry_location_time_category
@@ -201,6 +213,28 @@ const hourlyEntrySchema = `
 async function ensureTable(pool: sql.ConnectionPool): Promise<void> {
   await runDatabaseMigrations(pool, 'checkpostingdb')
   await pool.request().query(hourlyEntrySchema)
+}
+
+async function ensureLocalSyncSourceId(pool: sql.ConnectionPool): Promise<string> {
+  await pool.request().query(`
+    IF OBJECT_ID(N'dbo.dts_sync_source', N'U') IS NULL
+    BEGIN
+      CREATE TABLE dbo.dts_sync_source (
+        singleton_id TINYINT NOT NULL CONSTRAINT PK_dts_sync_source PRIMARY KEY
+          CONSTRAINT CK_dts_sync_source_singleton CHECK (singleton_id = 1),
+        source_device_id UNIQUEIDENTIFIER NOT NULL
+      );
+    END;
+    IF NOT EXISTS (SELECT 1 FROM dbo.dts_sync_source WHERE singleton_id = 1)
+      INSERT INTO dbo.dts_sync_source(singleton_id, source_device_id) VALUES (1, NEWID());
+  `)
+  const result = await pool.request().query<{ sourceDeviceId: string }>(`
+    SELECT CONVERT(VARCHAR(36), source_device_id) AS sourceDeviceId
+    FROM dbo.dts_sync_source WHERE singleton_id = 1
+  `)
+  const sourceDeviceId = result.recordset[0]?.sourceDeviceId
+  if (!sourceDeviceId) throw new Error('The local database has no sync source ID.')
+  return sourceDeviceId
 }
 
 const hourlyEntryDeletionOutboxSchema = `
@@ -243,6 +277,7 @@ export function syncPendingHourlyEntries(syncIds?: string[]): Promise<number> {
 async function syncPendingHourlyEntriesOnce(syncIds?: string[]): Promise<number> {
   const localPool = await getLocalDbPool()
   await ensureTable(localPool)
+  const sourceDeviceId = await ensureLocalSyncSourceId(localPool)
   const hourlyPool = await ensureHourlyTable()
   await syncPendingHourlyEntryDeletions(localPool, hourlyPool)
 
@@ -285,9 +320,11 @@ async function syncPendingHourlyEntriesOnce(syncIds?: string[]): Promise<number>
 
   for (const entry of pendingResult.recordset) {
     try {
-      await hourlyPool
+      const syncResult = await hourlyPool
         .request()
         .input('syncId', sql.UniqueIdentifier, entry.syncId)
+        .input('sourceDeviceId', sql.UniqueIdentifier, sourceDeviceId)
+        .input('entryId', sql.Int, entry.id)
         .input('category', sql.VarChar(10), entry.kind)
         .input('timeValue', sql.VarChar(50), entry.timeValue)
         .input('entryDate', sql.Date, entry.entryDate)
@@ -298,13 +335,24 @@ async function syncPendingHourlyEntriesOnce(syncIds?: string[]): Promise<number>
         .input('locationName', sql.VarChar(50), entry.locationName)
         .input('businessDate', sql.Date, entry.businessDate)
         .input('sourceCreatedAt', sql.DateTime2, entry.createdAt)
-        .query(`
-          IF EXISTS
-          (
-            SELECT 1 FROM dbo.dts_hourly_entry WITH (UPDLOCK, HOLDLOCK)
-            WHERE sync_id = @syncId
-          )
+        .query<{ effectiveSyncId: string }>(`
+          DECLARE @effectiveSyncId UNIQUEIDENTIFIER = @syncId;
+          DECLARE @existingEntryId INT;
+          DECLARE @existingSyncId UNIQUEIDENTIFIER;
+
+          SELECT @existingEntryId = entry_id, @existingSyncId = sync_id
+          FROM dbo.dts_hourly_entry WITH (UPDLOCK, HOLDLOCK)
+          WHERE source_device_id = @sourceDeviceId AND source_entry_id = @entryId;
+
+          IF @existingEntryId IS NOT NULL
           BEGIN
+            SET @effectiveSyncId = COALESCE(@existingSyncId, @syncId);
+            WHILE @existingSyncId IS NULL AND EXISTS (
+              SELECT 1 FROM dbo.dts_hourly_entry WITH (UPDLOCK, HOLDLOCK)
+              WHERE sync_id = @effectiveSyncId AND entry_id <> @existingEntryId
+            )
+              SET @effectiveSyncId = NEWID();
+
             UPDATE dbo.dts_hourly_entry
             SET
               category = @category,
@@ -318,11 +366,18 @@ async function syncPendingHourlyEntriesOnce(syncIds?: string[]): Promise<number>
               businessdate = @businessDate,
               created_at = @sourceCreatedAt,
               headq_synced_at = DATEADD(HOUR, 8, SYSUTCDATETIME()),
-              headq_sync_error = NULL
-            WHERE sync_id = @syncId;
+              headq_sync_error = NULL,
+              sync_id = @effectiveSyncId
+            WHERE entry_id = @existingEntryId;
           END
           ELSE
           BEGIN
+            WHILE EXISTS (
+              SELECT 1 FROM dbo.dts_hourly_entry WITH (UPDLOCK, HOLDLOCK)
+              WHERE sync_id = @effectiveSyncId
+            )
+              SET @effectiveSyncId = NEWID();
+
             INSERT INTO dbo.dts_hourly_entry
             (
               category,
@@ -336,6 +391,8 @@ async function syncPendingHourlyEntriesOnce(syncIds?: string[]): Promise<number>
               businessdate,
               created_at,
               sync_id,
+              source_device_id,
+              source_entry_id,
               headq_synced_at,
               headq_sync_error
             )
@@ -351,20 +408,26 @@ async function syncPendingHourlyEntriesOnce(syncIds?: string[]): Promise<number>
               @locationName,
               @businessDate,
               @sourceCreatedAt,
-              @syncId,
+              @effectiveSyncId,
+              @sourceDeviceId,
+              @entryId,
               DATEADD(HOUR, 8, SYSUTCDATETIME()),
               NULL
             );
           END
+
+          SELECT CONVERT(VARCHAR(36), @effectiveSyncId) AS effectiveSyncId;
         `)
 
       await localPool
         .request()
         .input('id', sql.Int, entry.id)
         .input('syncId', sql.UniqueIdentifier, entry.syncId)
+        .input('effectiveSyncId', sql.UniqueIdentifier, syncResult.recordset[0]?.effectiveSyncId)
         .query(`
           UPDATE dbo.dts_hourly_entry
-          SET headq_synced_at = DATEADD(HOUR, 8, SYSUTCDATETIME()),
+          SET sync_id = @effectiveSyncId,
+              headq_synced_at = DATEADD(HOUR, 8, SYSUTCDATETIME()),
               headq_sync_error = NULL
           WHERE entry_id = @id
             AND sync_id = @syncId

@@ -219,18 +219,45 @@ async function syncPendingSummaryInputsOnce(syncIds?: string[]): Promise<number>
       const columns = hourlySummaryInputColumns.join(', ')
       const parameters = hourlySummaryInputColumns.map((column) => `@${column}`).join(', ')
       const assignments = hourlySummaryInputColumns.map((column) => `${column}=@${column}`).join(', ')
-      await targetRequest.query(`
-        IF EXISTS (SELECT 1 FROM dbo.dts_summary_input WITH (UPDLOCK,HOLDLOCK) WHERE sync_id=@syncId)
-          UPDATE dbo.dts_summary_input SET locationname=@locationName,date_from=@dateFrom,date_to=@dateTo,
-            ${assignments},updated_at=SYSUTCDATETIME(),headq_synced_at=DATEADD(HOUR,8,SYSUTCDATETIME()),headq_sync_error=NULL
-          WHERE sync_id=@syncId;
+      const syncResult = await targetRequest.query<{ effectiveSyncId: string }>(`
+        DECLARE @effectiveSyncId UNIQUEIDENTIFIER = @syncId;
+        DECLARE @existingSyncId UNIQUEIDENTIFIER;
+        DECLARE @periodExists BIT = 0;
+
+        SELECT @periodExists = 1, @existingSyncId = sync_id
+        FROM dbo.dts_summary_input WITH (UPDLOCK,HOLDLOCK)
+        WHERE locationname=@locationName AND date_from=@dateFrom AND date_to=@dateTo;
+
+        IF @periodExists = 1
+        BEGIN
+          SET @effectiveSyncId = COALESCE(@existingSyncId,@syncId);
+          WHILE EXISTS (
+            SELECT 1 FROM dbo.dts_summary_input WITH (UPDLOCK,HOLDLOCK)
+            WHERE sync_id=@effectiveSyncId
+              AND NOT (locationname=@locationName AND date_from=@dateFrom AND date_to=@dateTo)
+          )
+            SET @effectiveSyncId=NEWID();
+          UPDATE dbo.dts_summary_input SET
+            ${assignments},sync_id=@effectiveSyncId,updated_at=SYSUTCDATETIME(),
+            headq_synced_at=DATEADD(HOUR,8,SYSUTCDATETIME()),headq_sync_error=NULL
+          WHERE locationname=@locationName AND date_from=@dateFrom AND date_to=@dateTo;
+        END
         ELSE
+        BEGIN
+          WHILE EXISTS (SELECT 1 FROM dbo.dts_summary_input WITH (UPDLOCK,HOLDLOCK) WHERE sync_id=@effectiveSyncId)
+            SET @effectiveSyncId=NEWID();
           INSERT INTO dbo.dts_summary_input(locationname,date_from,date_to,${columns},sync_id,headq_synced_at,headq_sync_error)
-          VALUES(@locationName,@dateFrom,@dateTo,${parameters},@syncId,DATEADD(HOUR,8,SYSUTCDATETIME()),NULL);
+          VALUES(@locationName,@dateFrom,@dateTo,${parameters},@effectiveSyncId,DATEADD(HOUR,8,SYSUTCDATETIME()),NULL);
+        END
+        SELECT CONVERT(VARCHAR(36),@effectiveSyncId) AS effectiveSyncId;
       `)
-      await local.request().input('syncId', sql.UniqueIdentifier, syncId).query(`
-        UPDATE dbo.dts_summary_input SET headq_synced_at=DATEADD(HOUR,8,SYSUTCDATETIME()),headq_sync_error=NULL
-        WHERE sync_id=@syncId AND headq_synced_at IS NULL`)
+      await local.request()
+        .input('syncId', sql.UniqueIdentifier, syncId)
+        .input('effectiveSyncId', sql.UniqueIdentifier, syncResult.recordset[0]?.effectiveSyncId)
+        .query(`
+          UPDATE dbo.dts_summary_input SET sync_id=@effectiveSyncId,
+            headq_synced_at=DATEADD(HOUR,8,SYSUTCDATETIME()),headq_sync_error=NULL
+          WHERE sync_id=@syncId AND headq_synced_at IS NULL`)
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       await local.request().input('syncId', sql.UniqueIdentifier, syncId)
