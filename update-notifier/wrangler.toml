@@ -1,0 +1,12 @@
+name = "oracle-reporting-update-notifier"
+main = "src/index.js"
+compatibility_date = "2026-12-14"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "UPDATE_ROOM"
+class_name = "UpdateRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["UpdateRoom"]

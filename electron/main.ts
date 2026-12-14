@@ -59,6 +59,11 @@ let appUpdateStatus: AppUpdateStatus = 'idle'
 let appUpdateProgress: AppUpdateProgress | null = null
 let availableUpdateVersion: string | null = null
 let updateFound = false
+let updateNotificationSocket: WebSocket | null = null
+let updateNotificationReconnectTimer: NodeJS.Timeout | null = null
+let updateNotificationReconnectAttempt = 0
+let isQuitting = false
+let updateCheckQueued = false
 
 async function runConfiguredDatabaseMigrations() {
   const targets = [
@@ -88,16 +93,23 @@ function sendUpdateProgress(progress: AppUpdateProgress | null) {
   mainWindow?.webContents.send('app:update-progress', progress)
 }
 
-async function checkForUpdates() {
+async function checkForUpdates(force = false) {
   const now = Date.now()
   if (
     !app.isPackaged ||
-    updateCheckInFlight ||
-    now - lastUpdateCheckAt < updateCheckDebounceMs ||
     appUpdateStatus === 'available' ||
     appUpdateStatus === 'downloading' ||
     appUpdateStatus === 'ready'
   ) {
+    return
+  }
+
+  if (updateCheckInFlight) {
+    updateCheckQueued = updateCheckQueued || force
+    return
+  }
+
+  if (!force && now - lastUpdateCheckAt < updateCheckDebounceMs) {
     return
   }
 
@@ -110,6 +122,10 @@ async function checkForUpdates() {
     sendUpdateStatus(updateFound ? 'error' : 'idle')
   } finally {
     updateCheckInFlight = false
+    if (updateCheckQueued) {
+      updateCheckQueued = false
+      void checkForUpdates(true)
+    }
   }
 }
 
@@ -159,8 +175,109 @@ function initializeAutoUpdater() {
     sendUpdateStatus(updateFound ? 'error' : 'idle')
   })
 
-  void checkForUpdates()
+  void checkForUpdates(true)
   setInterval(checkForUpdates, updateCheckIntervalMs)
+  void startUpdateNotificationSocket()
+    .catch((error: unknown) => {
+      console.error('Unable to initialize update notifications:', error)
+    })
+}
+
+function isReleaseNotification(
+  value: unknown,
+): value is { type: 'release'; version: string } {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'type' in value &&
+    value.type === 'release' &&
+    'version' in value &&
+    typeof value.version === 'string'
+  )
+}
+
+function scheduleUpdateNotificationReconnect(webSocketUrl: string) {
+  if (isQuitting || updateNotificationReconnectTimer) {
+    return
+  }
+
+  const delayMs = Math.min(60_000, 2_000 * (2 ** updateNotificationReconnectAttempt))
+  updateNotificationReconnectAttempt += 1
+  updateNotificationReconnectTimer = setTimeout(() => {
+    updateNotificationReconnectTimer = null
+    connectUpdateNotificationSocket(webSocketUrl)
+  }, delayMs)
+  updateNotificationReconnectTimer.unref()
+}
+
+function connectUpdateNotificationSocket(webSocketUrl: string) {
+  if (isQuitting) {
+    return
+  }
+
+  const socket = new WebSocket(webSocketUrl)
+  updateNotificationSocket = socket
+
+  socket.addEventListener('open', () => {
+    updateNotificationReconnectAttempt = 0
+    console.info('Connected to GitHub release update notifications.')
+  })
+
+  socket.addEventListener('message', (event) => {
+    let message: unknown
+    try {
+      message = JSON.parse(String(event.data))
+    } catch (error) {
+      console.error('Received an invalid GitHub release notification:', error)
+      return
+    }
+
+    if (!isReleaseNotification(message)) {
+      console.warn('Received an unsupported GitHub release notification.')
+      return
+    }
+
+    console.info(`GitHub release ${message.version} detected; checking for updates.`)
+    void checkForUpdates(true)
+  })
+
+  socket.addEventListener('error', () => {
+    console.warn('GitHub release notification connection failed.')
+    socket.close()
+  })
+
+  socket.addEventListener('close', () => {
+    if (updateNotificationSocket === socket) {
+      updateNotificationSocket = null
+    }
+    scheduleUpdateNotificationReconnect(webSocketUrl)
+  })
+}
+
+async function startUpdateNotificationSocket() {
+  if (!app.isPackaged) {
+    return
+  }
+
+  const configPath = path.join(__dirname, 'update-notification.json')
+  const configContents = await fs.readFile(configPath, 'utf8')
+  const config: unknown = JSON.parse(configContents)
+  if (
+    typeof config !== 'object' ||
+    config === null ||
+    !('webSocketUrl' in config) ||
+    typeof config.webSocketUrl !== 'string' ||
+    config.webSocketUrl.trim() === ''
+  ) {
+    console.warn('GitHub release notifications are not configured; periodic update checks remain enabled.')
+    return
+  }
+
+  const updateUrl = new URL(config.webSocketUrl)
+  if (updateUrl.protocol !== 'wss:') {
+    throw new Error('The update notification WebSocket URL must use wss://.')
+  }
+  connectUpdateNotificationSocket(updateUrl.toString())
 }
 
 function createWindow() {
@@ -322,4 +439,13 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit()
   }
+})
+
+app.on('before-quit', () => {
+  isQuitting = true
+  if (updateNotificationReconnectTimer) {
+    clearTimeout(updateNotificationReconnectTimer)
+    updateNotificationReconnectTimer = null
+  }
+  updateNotificationSocket?.close()
 })
