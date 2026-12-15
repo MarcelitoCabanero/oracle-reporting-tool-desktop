@@ -6,6 +6,7 @@ import {
   Clock,
   CloudCheck,
   CloudOff,
+  ImageDown,
   Lock,
   Percent,
   PieChart,
@@ -16,6 +17,7 @@ import {
   Trash2,
   UserCheck,
 } from 'lucide-react'
+import { renderViberSalesPngDataUrl } from './viberSalesPng'
 import './ViberSalesPage.css'
 
 type ViberSalesLoadResult = Awaited<ReturnType<typeof window.api.viberSales.load>>
@@ -60,6 +62,7 @@ export default function ViberSalesPage() {
   const [report, setReport] = useState<ViberSalesLoadResult | null>(null)
   const [loading, setLoading] = useState<boolean>(true)
   const [submitting, setSubmitting] = useState<boolean>(false)
+  const [exportingPng, setExportingPng] = useState<boolean>(false)
   const [errorMessage, setErrorMessage] = useState<string>('')
   const [feedbackMessage, setFeedbackMessage] = useState<string>('')
   const [managerName, setManagerName] = useState<string>('')
@@ -160,6 +163,42 @@ export default function ViberSalesPage() {
   const metrics = report?.metrics
   const isLocked = Boolean(report?.isLocked)
 
+  async function handleExportPng() {
+    if (!report || !metrics) return
+    setExportingPng(true)
+    setErrorMessage('')
+    setFeedbackMessage('')
+    try {
+      const pngDataUrl = renderViberSalesPngDataUrl({
+        locationName: report.locationName,
+        businessDate: report.businessDate,
+        managerName: managerName.trim() || report.managerName,
+        remarks,
+        verifiedBy: report.verifiedBy,
+        metrics,
+      })
+
+      const res = await window.api.viberSales.exportPng({
+        locationName: report.locationName,
+        businessDate: report.businessDate,
+        pngDataUrl,
+      })
+
+      if (res.canceled) return
+      if (!res.success) {
+        setErrorMessage(res.message || 'Unable to export Viber Sales PNG.')
+        return
+      }
+      setFeedbackMessage(res.message)
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : 'Unable to export Viber Sales PNG.',
+      )
+    } finally {
+      setExportingPng(false)
+    }
+  }
+
   function renderStatusBadge() {
     if (!report) return null
     if (report.status === 'Verified') {
@@ -249,10 +288,19 @@ export default function ViberSalesPage() {
             type="button"
             className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-2"
             onClick={() => void loadReport(businessDate)}
-            disabled={loading || submitting}
+            disabled={loading || submitting || exportingPng}
           >
             <RefreshCw size={14} className={loading ? 'spin' : ''} />
             <span>Refresh</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm d-inline-flex align-items-center gap-2"
+            onClick={() => void handleExportPng()}
+            disabled={!metrics || loading || submitting || exportingPng}
+          >
+            <ImageDown size={14} />
+            <span>{exportingPng ? 'Exporting…' : 'Export PNG'}</span>
           </button>
         </div>
       </section>

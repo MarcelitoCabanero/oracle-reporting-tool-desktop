@@ -47,6 +47,7 @@ import type {
   SaveManpowerDailyInput,
 } from './manpower-budget/manpower-budget.types.js'
 import type {
+  ExportViberSalesPngInput,
   LoadViberSalesInput,
   SubmitViberSalesInput,
 } from './viber-sales/viber-sales.types.js'
@@ -504,6 +505,8 @@ viberSales: {
     ipcRenderer.invoke('viber-sales:load', input),
   submit: (input: SubmitViberSalesInput) =>
     ipcRenderer.invoke('viber-sales:submit', input),
+  exportPng: (input: ExportViberSalesPngInput) =>
+    ipcRenderer.invoke('viber-sales:export-png', input),
 },
 })
 

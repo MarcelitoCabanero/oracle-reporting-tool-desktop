@@ -1050,6 +1050,7 @@ manpowerBudget: {
 viberSales: {
   load: (input: import('../../electron/viber-sales/viber-sales.types').LoadViberSalesInput) => Promise<import('../../electron/viber-sales/viber-sales.types').ViberSalesLoadResult>
   submit: (input: import('../../electron/viber-sales/viber-sales.types').SubmitViberSalesInput) => Promise<import('../../electron/viber-sales/viber-sales.types').SubmitViberSalesResult>
+  exportPng: (input: import('../../electron/viber-sales/viber-sales.types').ExportViberSalesPngInput) => Promise<import('../../electron/viber-sales/viber-sales.types').ExportViberSalesPngResult>
 }
 
 
