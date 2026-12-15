@@ -315,7 +315,7 @@ export async function runFirstRunSetup(): Promise<{ success: boolean; message: s
 
     const setupScripts = [
       { file: 'dts_location.sql', migrationName: 'dts_location.sql' },
-      { file: 'create-required-table.sql', migrationName: 'create-required-table.sql' },
+      { file: 'create-required-table.sql', migrationName: 'create-required-table-columns-v2' },
       { file: 'create-view-tables.sql', migrationName: 'bootstrap:first-run-create-view-tables' },
     ] as const
 

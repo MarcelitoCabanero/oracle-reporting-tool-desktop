@@ -39,6 +39,54 @@ CREATE TABLE [dbo].[dts_hourly_entry](
 ) ON [PRIMARY]
 END
 GO
+IF COL_LENGTH(N'dbo.dts_hourly_entry', N'entry_id') IS NULL
+	ALTER TABLE [dbo].[dts_hourly_entry] ADD [entry_id] [int] IDENTITY(1,1) NOT NULL
+GO
+IF COL_LENGTH(N'dbo.dts_hourly_entry', N'category') IS NULL
+	ALTER TABLE [dbo].[dts_hourly_entry] ADD [category] [varchar](10) NULL
+GO
+IF COL_LENGTH(N'dbo.dts_hourly_entry', N'time_value') IS NULL
+	ALTER TABLE [dbo].[dts_hourly_entry] ADD [time_value] [varchar](50) NULL
+GO
+IF COL_LENGTH(N'dbo.dts_hourly_entry', N'entry_date') IS NULL
+	ALTER TABLE [dbo].[dts_hourly_entry] ADD [entry_date] [date] NULL
+GO
+IF COL_LENGTH(N'dbo.dts_hourly_entry', N'shell_qty') IS NULL
+	ALTER TABLE [dbo].[dts_hourly_entry] ADD [shell_qty] [int] NULL
+GO
+IF COL_LENGTH(N'dbo.dts_hourly_entry', N'ring_qty') IS NULL
+	ALTER TABLE [dbo].[dts_hourly_entry] ADD [ring_qty] [int] NULL
+GO
+IF COL_LENGTH(N'dbo.dts_hourly_entry', N'jpops_qty') IS NULL
+	ALTER TABLE [dbo].[dts_hourly_entry] ADD [jpops_qty] [int] NULL
+GO
+IF COL_LENGTH(N'dbo.dts_hourly_entry', N'Remarks') IS NULL
+	ALTER TABLE [dbo].[dts_hourly_entry] ADD [Remarks] [varchar](50) NULL
+GO
+IF COL_LENGTH(N'dbo.dts_hourly_entry', N'locationname') IS NULL
+	ALTER TABLE [dbo].[dts_hourly_entry] ADD [locationname] [varchar](50) NULL
+GO
+IF COL_LENGTH(N'dbo.dts_hourly_entry', N'businessdate') IS NULL
+	ALTER TABLE [dbo].[dts_hourly_entry] ADD [businessdate] [date] NULL
+GO
+IF COL_LENGTH(N'dbo.dts_hourly_entry', N'source_entry_id') IS NULL
+	ALTER TABLE [dbo].[dts_hourly_entry] ADD [source_entry_id] [int] NULL
+GO
+IF COL_LENGTH(N'dbo.dts_hourly_entry', N'source_device_id') IS NULL
+	ALTER TABLE [dbo].[dts_hourly_entry] ADD [source_device_id] [uniqueidentifier] NULL
+GO
+IF COL_LENGTH(N'dbo.dts_hourly_entry', N'created_at') IS NULL
+	ALTER TABLE [dbo].[dts_hourly_entry] ADD [created_at] [datetime2](7) NULL
+GO
+IF COL_LENGTH(N'dbo.dts_hourly_entry', N'sync_id') IS NULL
+	ALTER TABLE [dbo].[dts_hourly_entry] ADD [sync_id] [uniqueidentifier] NULL
+GO
+IF COL_LENGTH(N'dbo.dts_hourly_entry', N'headq_synced_at') IS NULL
+	ALTER TABLE [dbo].[dts_hourly_entry] ADD [headq_synced_at] [datetime2](7) NULL
+GO
+IF COL_LENGTH(N'dbo.dts_hourly_entry', N'headq_sync_error') IS NULL
+	ALTER TABLE [dbo].[dts_hourly_entry] ADD [headq_sync_error] [nvarchar](1000) NULL
+GO
 /****** Object:  Table [dbo].[dts_summary_input]    Script Date: 11/26/2026 10:35:45 AM ******/
 SET ANSI_NULLS ON
 GO
@@ -81,6 +129,48 @@ CREATE TABLE [dbo].[dts_summary_input](
 ) ON [PRIMARY]
 END
 GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'entry_id') IS NULL
+	ALTER TABLE [dbo].[dts_summary_input] ADD [entry_id] [int] IDENTITY(1,1) NOT NULL
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'locationname') IS NULL
+	ALTER TABLE [dbo].[dts_summary_input] ADD [locationname] [varchar](50) NULL
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'date_from') IS NULL
+	ALTER TABLE [dbo].[dts_summary_input] ADD [date_from] [date] NULL
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'date_to') IS NULL
+	ALTER TABLE [dbo].[dts_summary_input] ADD [date_to] [date] NULL
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'promotions_ring') IS NULL
+	ALTER TABLE [dbo].[dts_summary_input] ADD [promotions_ring] [decimal](18, 4) NULL
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'promotions_shell') IS NULL
+	ALTER TABLE [dbo].[dts_summary_input] ADD [promotions_shell] [decimal](18, 4) NULL
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'training_ring') IS NULL
+	ALTER TABLE [dbo].[dts_summary_input] ADD [training_ring] [decimal](18, 4) NULL
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'training_shell') IS NULL
+	ALTER TABLE [dbo].[dts_summary_input] ADD [training_shell] [decimal](18, 4) NULL
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'staff_meal_ring') IS NULL
+	ALTER TABLE [dbo].[dts_summary_input] ADD [staff_meal_ring] [decimal](18, 4) NULL
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'staff_meal_shell') IS NULL
+	ALTER TABLE [dbo].[dts_summary_input] ADD [staff_meal_shell] [decimal](18, 4) NULL
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'waste_dough_grams_ring') IS NULL
+	ALTER TABLE [dbo].[dts_summary_input] ADD [waste_dough_grams_ring] [decimal](18, 4) NULL
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'waste_dough_grams_shell') IS NULL
+	ALTER TABLE [dbo].[dts_summary_input] ADD [waste_dough_grams_shell] [decimal](18, 4) NULL
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'waste_frozen_dough_ring') IS NULL
+	ALTER TABLE [dbo].[dts_summary_input] ADD [waste_frozen_dough_ring] [decimal](18, 4) NULL
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'waste_frozen_dough_shell') IS NULL
+	ALTER TABLE [dbo].[dts_summary_input] ADD [waste_frozen_dough_shell] [decimal](18, 4) NULL
+GO
 IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_we_ring') IS NULL
 	ALTER TABLE [dbo].[dts_summary_input] ADD [buffer_we_ring] [decimal](18, 4) NULL
 GO
@@ -98,6 +188,27 @@ IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_ws_ring') IS NULL
 GO
 IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_ws_shell') IS NULL
 	ALTER TABLE [dbo].[dts_summary_input] ADD [buffer_ws_shell] [decimal](18, 4) NULL
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_jpops_ring') IS NULL
+	ALTER TABLE [dbo].[dts_summary_input] ADD [buffer_jpops_ring] [decimal](18, 4) NULL
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_jpops_shell') IS NULL
+	ALTER TABLE [dbo].[dts_summary_input] ADD [buffer_jpops_shell] [decimal](18, 4) NULL
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'created_at') IS NULL
+	ALTER TABLE [dbo].[dts_summary_input] ADD [created_at] [datetime2](7) NOT NULL CONSTRAINT [DF_dts_summary_input_created_at] DEFAULT (sysutcdatetime()) WITH VALUES
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'updated_at') IS NULL
+	ALTER TABLE [dbo].[dts_summary_input] ADD [updated_at] [datetime2](7) NOT NULL CONSTRAINT [DF_dts_summary_input_updated_at] DEFAULT (sysutcdatetime()) WITH VALUES
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'sync_id') IS NULL
+	ALTER TABLE [dbo].[dts_summary_input] ADD [sync_id] [uniqueidentifier] NULL CONSTRAINT [DF_dts_summary_input_sync_id] DEFAULT (newid()) WITH VALUES
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'headq_synced_at') IS NULL
+	ALTER TABLE [dbo].[dts_summary_input] ADD [headq_synced_at] [datetime2](7) NULL
+GO
+IF COL_LENGTH(N'dbo.dts_summary_input', N'headq_sync_error') IS NULL
+	ALTER TABLE [dbo].[dts_summary_input] ADD [headq_sync_error] [nvarchar](1000) NULL
 GO
 IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_we_total') IS NOT NULL
 	ALTER TABLE [dbo].[dts_summary_input] DROP COLUMN [buffer_we_total]
@@ -244,6 +355,114 @@ CREATE TABLE [dbo].[dts_viber_sales_eod](
  CONSTRAINT [CK_dts_viber_sales_eod_status] CHECK ([status] IN ('Pending', 'Verified'))
 ) ON [PRIMARY]
 END
+GO
+DECLARE @viberSalesEodColumns TABLE (
+	[column_name] sysname NOT NULL PRIMARY KEY,
+	[column_definition] nvarchar(500) NOT NULL
+)
+INSERT INTO @viberSalesEodColumns ([column_name], [column_definition])
+VALUES
+	(N'eod_id', N'int IDENTITY(1,1) NOT NULL'),
+	(N'locationname', N'varchar(50) NULL'),
+	(N'businessdate', N'date NULL'),
+	(N'status', N'varchar(20) NOT NULL CONSTRAINT [DF_dts_viber_sales_eod_status] DEFAULT (''Pending'') WITH VALUES'),
+	(N'manager_name', N'nvarchar(120) NULL'),
+	(N'remarks', N'nvarchar(1000) NULL'),
+	(N'verified_by', N'nvarchar(120) NULL'),
+	(N'verified_at', N'datetime2(7) NULL'),
+	(N'last_transaction_time', N'varchar(20) NULL'),
+	(N'net_sales', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_net_sales] DEFAULT (0) WITH VALUES'),
+	(N'target_net_sales', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_target_net_sales] DEFAULT (0) WITH VALUES'),
+	(N'net_sales_achieve_pct', N'decimal(9, 2) NOT NULL CONSTRAINT [DF_vse_net_sales_achieve_pct] DEFAULT (0) WITH VALUES'),
+	(N'cum_net_sales', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_cum_net_sales] DEFAULT (0) WITH VALUES'),
+	(N'monthly_target_net_sales', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_monthly_target_net_sales] DEFAULT (0) WITH VALUES'),
+	(N'cum_achieve_pct', N'decimal(9, 2) NOT NULL CONSTRAINT [DF_vse_cum_achieve_pct] DEFAULT (0) WITH VALUES'),
+	(N'customer_count', N'int NOT NULL CONSTRAINT [DF_vse_customer_count] DEFAULT (0) WITH VALUES'),
+	(N'apc', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_apc] DEFAULT (0) WITH VALUES'),
+	(N'man_hours', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_man_hours] DEFAULT (0) WITH VALUES'),
+	(N'cost_of_staff', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_cost_of_staff] DEFAULT (0) WITH VALUES'),
+	(N'cs_pct', N'decimal(9, 2) NOT NULL CONSTRAINT [DF_vse_cs_pct] DEFAULT (0) WITH VALUES'),
+	(N'sc_disc_qty', N'int NOT NULL CONSTRAINT [DF_vse_sc_disc_qty] DEFAULT (0) WITH VALUES'),
+	(N'sc_disc_amt', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_sc_disc_amt] DEFAULT (0) WITH VALUES'),
+	(N'pwd_disc_qty', N'int NOT NULL CONSTRAINT [DF_vse_pwd_disc_qty] DEFAULT (0) WITH VALUES'),
+	(N'pwd_disc_amt', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_pwd_disc_amt] DEFAULT (0) WITH VALUES'),
+	(N'emp_disc_qty', N'int NOT NULL CONSTRAINT [DF_vse_emp_disc_qty] DEFAULT (0) WITH VALUES'),
+	(N'emp_disc_amt', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_emp_disc_amt] DEFAULT (0) WITH VALUES'),
+	(N'donut_sold_qty', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_donut_sold_qty] DEFAULT (0) WITH VALUES'),
+	(N'donut_sold_amt', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_donut_sold_amt] DEFAULT (0) WITH VALUES'),
+	(N'beverage_qty', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_beverage_qty] DEFAULT (0) WITH VALUES'),
+	(N'beverage_amt', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_beverage_amt] DEFAULT (0) WITH VALUES'),
+	(N'jpops_qty', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_jpops_qty] DEFAULT (0) WITH VALUES'),
+	(N'jpops_amt', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_jpops_amt] DEFAULT (0) WITH VALUES'),
+	(N'jclub_qty', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_jclub_qty] DEFAULT (0) WITH VALUES'),
+	(N'jclub_amt', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_jclub_amt] DEFAULT (0) WITH VALUES'),
+	(N'pastry_qty', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_pastry_qty] DEFAULT (0) WITH VALUES'),
+	(N'pastry_amt', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_pastry_amt] DEFAULT (0) WITH VALUES'),
+	(N'jcool_qty', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_jcool_qty] DEFAULT (0) WITH VALUES'),
+	(N'jcool_amt', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_jcool_amt] DEFAULT (0) WITH VALUES'),
+	(N'family_treats_qty', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_family_treats_qty] DEFAULT (0) WITH VALUES'),
+	(N'hot_food_qty', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_hot_food_qty] DEFAULT (0) WITH VALUES'),
+	(N'premium_donuts_qty', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_premium_donuts_qty] DEFAULT (0) WITH VALUES'),
+	(N'sig_drinks_20g_qty', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_sig_drinks_20g_qty] DEFAULT (0) WITH VALUES'),
+	(N'sig_drinks_10g_qty', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_sig_drinks_10g_qty] DEFAULT (0) WITH VALUES'),
+	(N'merchandise_qty', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_merchandise_qty] DEFAULT (0) WITH VALUES'),
+	(N'merchandise_amt', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_merchandise_amt] DEFAULT (0) WITH VALUES'),
+	(N'eco_bag_qty', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_eco_bag_qty] DEFAULT (0) WITH VALUES'),
+	(N'eco_bag_amt', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_eco_bag_amt] DEFAULT (0) WITH VALUES'),
+	(N'waste_plain_wp', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_waste_plain_wp] DEFAULT (0) WITH VALUES'),
+	(N'waste_topping_wt', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_waste_topping_wt] DEFAULT (0) WITH VALUES'),
+	(N'waste_dough_pcs', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_waste_dough_pcs] DEFAULT (0) WITH VALUES'),
+	(N'waste_dough_grams', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_waste_dough_grams] DEFAULT (0) WITH VALUES'),
+	(N'raw_waste', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_raw_waste] DEFAULT (0) WITH VALUES'),
+	(N'waste_frozen_dough', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_waste_frozen_dough] DEFAULT (0) WITH VALUES'),
+	(N'waste_estimate_we', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_waste_estimate_we] DEFAULT (0) WITH VALUES'),
+	(N'waste_plain_wpl', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_waste_plain_wpl] DEFAULT (0) WITH VALUES'),
+	(N'waste_sales_ws', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_waste_sales_ws] DEFAULT (0) WITH VALUES'),
+	(N'waste_jpops_boxes', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_waste_jpops_boxes] DEFAULT (0) WITH VALUES'),
+	(N'staff_meal_pcs', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_staff_meal_pcs] DEFAULT (0) WITH VALUES'),
+	(N'alloc_sold_qty', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_alloc_sold_qty] DEFAULT (0) WITH VALUES'),
+	(N'alloc_sold_pct', N'decimal(9, 2) NOT NULL CONSTRAINT [DF_vse_alloc_sold_pct] DEFAULT (0) WITH VALUES'),
+	(N'alloc_foc_qty', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_alloc_foc_qty] DEFAULT (0) WITH VALUES'),
+	(N'alloc_foc_pct', N'decimal(9, 2) NOT NULL CONSTRAINT [DF_vse_alloc_foc_pct] DEFAULT (0) WITH VALUES'),
+	(N'alloc_waste_qty', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_alloc_waste_qty] DEFAULT (0) WITH VALUES'),
+	(N'alloc_waste_pct', N'decimal(9, 2) NOT NULL CONSTRAINT [DF_vse_alloc_waste_pct] DEFAULT (0) WITH VALUES'),
+	(N'alloc_buffer_qty', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_alloc_buffer_qty] DEFAULT (0) WITH VALUES'),
+	(N'alloc_buffer_pct', N'decimal(9, 2) NOT NULL CONSTRAINT [DF_vse_alloc_buffer_pct] DEFAULT (0) WITH VALUES'),
+	(N'alloc_variance_qty', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_alloc_variance_qty] DEFAULT (0) WITH VALUES'),
+	(N'alloc_variance_pct', N'decimal(9, 2) NOT NULL CONSTRAINT [DF_vse_alloc_variance_pct] DEFAULT (0) WITH VALUES'),
+	(N'alloc_transfer_qty', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_alloc_transfer_qty] DEFAULT (0) WITH VALUES'),
+	(N'alloc_transfer_pct', N'decimal(9, 2) NOT NULL CONSTRAINT [DF_vse_alloc_transfer_pct] DEFAULT (0) WITH VALUES'),
+	(N'alloc_produced_qty', N'decimal(18, 2) NOT NULL CONSTRAINT [DF_vse_alloc_produced_qty] DEFAULT (0) WITH VALUES'),
+	(N'last_4_hours_json', N'nvarchar(max) NULL'),
+	(N'submitted_by', N'varchar(50) NULL'),
+	(N'submitted_at', N'datetime2(7) NOT NULL CONSTRAINT [DF_dts_viber_sales_eod_submitted_at] DEFAULT (DATEADD(HOUR, 8, SYSUTCDATETIME())) WITH VALUES'),
+	(N'updated_at', N'datetime2(7) NOT NULL CONSTRAINT [DF_dts_viber_sales_eod_updated_at] DEFAULT (DATEADD(HOUR, 8, SYSUTCDATETIME())) WITH VALUES'),
+	(N'sync_id', N'uniqueidentifier NULL CONSTRAINT [DF_dts_viber_sales_eod_sync_id] DEFAULT (NEWID()) WITH VALUES'),
+	(N'headq_synced_at', N'datetime2(7) NULL'),
+	(N'headq_sync_error', N'nvarchar(1000) NULL')
+
+DECLARE @viberSalesEodColumnName sysname
+DECLARE @viberSalesEodColumnDefinition nvarchar(500)
+DECLARE @viberSalesEodSql nvarchar(max)
+DECLARE viberSalesEodColumnCursor CURSOR LOCAL FAST_FORWARD FOR
+	SELECT [column_name], [column_definition]
+	FROM @viberSalesEodColumns
+
+OPEN viberSalesEodColumnCursor
+FETCH NEXT FROM viberSalesEodColumnCursor INTO @viberSalesEodColumnName, @viberSalesEodColumnDefinition
+WHILE @@FETCH_STATUS = 0
+BEGIN
+	IF COL_LENGTH(N'dbo.dts_viber_sales_eod', @viberSalesEodColumnName) IS NULL
+	BEGIN
+		SET @viberSalesEodSql = N'ALTER TABLE [dbo].[dts_viber_sales_eod] ADD '
+			+ QUOTENAME(@viberSalesEodColumnName) + N' ' + @viberSalesEodColumnDefinition
+		EXEC sys.sp_executesql @viberSalesEodSql
+	END
+
+	FETCH NEXT FROM viberSalesEodColumnCursor INTO @viberSalesEodColumnName, @viberSalesEodColumnDefinition
+END
+CLOSE viberSalesEodColumnCursor
+DEALLOCATE viberSalesEodColumnCursor
 GO
 IF NOT EXISTS (
 	SELECT 1 FROM sys.indexes
