@@ -118,6 +118,11 @@ function PosJournalPage() {
   }
 
   async function loadByCheckNumber() {
+    if (!/^\d+$/.test(checkNumber.trim())) {
+      setMessage('Enter a check number first.')
+      return
+    }
+
     try {
       setLoading(true)
       setMessage('Loading receipt by check number...')
