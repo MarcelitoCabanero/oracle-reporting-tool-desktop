@@ -102,6 +102,10 @@ contextBridge.exposeInMainWorld('api', {
       ipcRenderer.invoke('settings:get') as Promise<ConnectionSettingsView>,
     unlockAdmin: (password: string) =>
       ipcRenderer.invoke('settings:admin-unlock', password) as Promise<string>,
+    getDeviceId: (token: string) =>
+      ipcRenderer.invoke('settings:get-device-id', token) as Promise<
+        { success: true; deviceId: string } | { success: false; message: string }
+      >,
     testDatabase: (
       settings: ConnectionSettingsView,
       key: DatabaseKey,

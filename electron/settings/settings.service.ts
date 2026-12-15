@@ -476,6 +476,8 @@ const localOperationalTablesSql = `
       businessdate date NOT NULL,
       created_at datetime2(7) NULL,
       sync_id uniqueidentifier NULL CONSTRAINT DF_dts_hourly_entry_sync_id DEFAULT (newid()),
+      source_entry_id int NULL,
+      source_device_id uniqueidentifier NULL,
       headq_synced_at datetime2(7) NULL,
       headq_sync_error nvarchar(1000) NULL,
       CONSTRAINT UQ_dts_hourly_entry_location_time_category

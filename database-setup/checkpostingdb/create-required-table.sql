@@ -20,6 +20,8 @@ CREATE TABLE [dbo].[dts_hourly_entry](
 	[businessdate] [date] NOT NULL,
 	[created_at] [datetime2](7) NULL,
 	[sync_id] [uniqueidentifier] NULL,
+	[source_entry_id] [int] NULL,
+	[source_device_id] [uniqueidentifier] NULL,
 	[headq_synced_at] [datetime2](7) NULL,
 	[headq_sync_error] [nvarchar](1000) NULL,
  CONSTRAINT [PK_dts_hourly_entry] PRIMARY KEY CLUSTERED

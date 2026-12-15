@@ -773,6 +773,9 @@ declare global {
       settings: {
         get: () => Promise<ConnectionSettingsView>
         unlockAdmin: (password: string) => Promise<string>
+        getDeviceId: (token: string) => Promise<
+          { success: true; deviceId: string } | { success: false; message: string }
+        >
         testDatabase: (
           settings: ConnectionSettingsView,
           key: DatabaseKey,

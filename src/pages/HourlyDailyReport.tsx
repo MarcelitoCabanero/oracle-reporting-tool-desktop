@@ -667,8 +667,8 @@ export function HourlyProductionSummary({ reports }: { reports: HourlyDailyRepor
           </>
         ) : manual && line.manualKey ? (
           <>
-            <td>{renderManualInput(line.manualKey, 'ring', manualInputs[line.manualKey].ring, 'ring quantity')}</td>
-            <td>{renderManualInput(line.manualKey, 'shell', manualInputs[line.manualKey].shell, 'shell quantity')}</td>
+            <td>{renderManualInput(line.manualKey, 'ring', manualInputs[line.manualKey].ring, 'Ring')}</td>
+            <td>{renderManualInput(line.manualKey, 'shell', manualInputs[line.manualKey].shell, 'Shell')}</td>
             <td>{display(manual.total)}</td>
           </>
         ) : line.percentage !== undefined ? (
@@ -895,7 +895,7 @@ export function HourlyPosReport({
         </section>
         <section className="hourly-production-pos-section" aria-label="Waste totals">
           <h3>Waste totals</h3>
-          <p>Process waste is from hourly waste entries. POS waste is from dbo.v_itemdetail records with rvc_type = FOC Waste; its JPops quantity is converted to shell-equivalent pieces.</p>
+          <p>Process waste is from hourly waste entries. POS waste is from dbo.v_itemdetail records with rvc_type = FOC Waste; its JPops is converted to shell-equivalent pieces.</p>
           <div className="hourly-production-summary-scroll">
             <table className="hourly-production-pos-table">
               <thead>

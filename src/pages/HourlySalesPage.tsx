@@ -505,9 +505,9 @@ function HourlyEntryForm({
 
                   <div className="hourly-entry-quantity-group">
                     {([
-                      ['ringQty', 'Ring quantity'],
-                      ['shellQty', 'Shell quantity'],
-                      ['jpopsQty', 'JPops quantity'],
+                      ['ringQty', 'Ring'],
+                      ['shellQty', 'Shell'],
+                      ['jpopsQty', 'JPops'],
                     ] as const).map(([field, label]) => {
                       const quantityInput = (
                         <input
@@ -547,8 +547,8 @@ function HourlyEntryForm({
                                 type="button"
                                 onClick={() => convertJpopsQuantity(row.id, row.jpopsQty)}
                                 disabled={!row.jpopsQty || !Number.isFinite(Number(row.jpopsQty)) || Number(row.jpopsQty) < 0}
-                                aria-label={`Convert entry ${index + 1} JPops quantity`}
-                                title="Convert JPops quantity"
+                                aria-label={`Convert entry ${index + 1} JPops`}
+                                title="Convert JPops"
                               >
                                 Convert
                               </button>

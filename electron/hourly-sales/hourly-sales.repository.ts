@@ -6,7 +6,7 @@ import {
 } from '../database/localdb.js'
 import { getHourlyDbPool } from '../database/hourlydb.js'
 import { getDatabaseSqlConfig } from '../settings/settings.service.js'
-import { runDatabaseMigrations } from '../database/migrations.js'
+import { runDatabaseMigrations, type MigrationTarget } from '../database/migrations.js'
 
 import type {
   CreateHourlyEntriesInput,
@@ -24,7 +24,7 @@ export async function insertHourlyEntries(
   input: CreateHourlyEntriesInput,
 ): Promise<string | null> {
   const pool = await getLocalDbPool()
-  await ensureTable(pool)
+  await ensureTable(pool, 'checkpostingdb')
   const transaction = new sql.Transaction(pool)
   const syncIds: string[] = []
 
@@ -159,6 +159,8 @@ const hourlyEntrySchema = `
       businessdate DATE NOT NULL,
       created_at DATETIME2(7) NULL,
       sync_id UNIQUEIDENTIFIER NULL CONSTRAINT DF_dts_hourly_entry_sync_id DEFAULT (NEWID()),
+      source_entry_id INT NULL,
+      source_device_id UNIQUEIDENTIFIER NULL,
       headq_synced_at DATETIME2(7) NULL,
       headq_sync_error NVARCHAR(1000) NULL,
       CONSTRAINT UQ_dts_hourly_entry_location_time_category
@@ -210,8 +212,8 @@ const hourlyEntrySchema = `
   UPDATE dbo.dts_hourly_entry SET sync_id = NEWID() WHERE sync_id IS NULL;
 `
 
-async function ensureTable(pool: sql.ConnectionPool): Promise<void> {
-  await runDatabaseMigrations(pool, 'checkpostingdb')
+async function ensureTable(pool: sql.ConnectionPool, target: MigrationTarget): Promise<void> {
+  await runDatabaseMigrations(pool, target)
   await pool.request().query(hourlyEntrySchema)
 }
 
@@ -235,6 +237,10 @@ async function ensureLocalSyncSourceId(pool: sql.ConnectionPool): Promise<string
   const sourceDeviceId = result.recordset[0]?.sourceDeviceId
   if (!sourceDeviceId) throw new Error('The local database has no sync source ID.')
   return sourceDeviceId
+}
+
+export async function getLocalSyncDeviceId(): Promise<string> {
+  return ensureLocalSyncSourceId(await getLocalDbPool())
 }
 
 const hourlyEntryDeletionOutboxSchema = `
@@ -276,7 +282,7 @@ export function syncPendingHourlyEntries(syncIds?: string[]): Promise<number> {
 
 async function syncPendingHourlyEntriesOnce(syncIds?: string[]): Promise<number> {
   const localPool = await getLocalDbPool()
-  await ensureTable(localPool)
+  await ensureTable(localPool, 'checkpostingdb')
   const sourceDeviceId = await ensureLocalSyncSourceId(localPool)
   const hourlyPool = await ensureHourlyTable()
   await syncPendingHourlyEntryDeletions(localPool, hourlyPool)
@@ -499,8 +505,7 @@ async function ensureHourlyTable(): Promise<sql.ConnectionPool> {
   const target = `${config.server}/${config.database}`
   const pool = await getHourlyDbPool()
   if (hourlyReadyTarget !== target) {
-    await runDatabaseMigrations(pool, 'oracledb')
-    await ensureTable(pool)
+    await ensureTable(pool, 'oracledb')
     await pool.request().query(`UPDATE dbo.dts_hourly_entry
       SET headq_synced_at=DATEADD(HOUR,8,SYSUTCDATETIME())
       WHERE sync_id IS NOT NULL AND headq_synced_at IS NULL`)
@@ -555,7 +560,7 @@ export async function updateHourlyRecord(
   input: UpdateHourlyRecordInput,
 ): Promise<string | null> {
   const pool = await getLocalDbPool()
-  await ensureTable(pool)
+  await ensureTable(pool, 'checkpostingdb')
   const result = await pool
     .request()
     .input('id', sql.Int, input.id)
@@ -605,7 +610,7 @@ export async function deleteHourlyRecord(
   input: DeleteHourlyRecordInput,
 ): Promise<boolean> {
   const pool = await getLocalDbPool()
-  await ensureTable(pool)
+  await ensureTable(pool, 'checkpostingdb')
   await ensureDeletionOutbox(pool)
 
   const transaction = new sql.Transaction(pool)
