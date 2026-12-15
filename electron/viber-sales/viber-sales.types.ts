@@ -122,3 +122,16 @@ export interface SubmitViberSalesResult {
   message: string
   data?: ViberSalesLoadResult
 }
+
+export interface ExportViberSalesPngInput {
+  locationName: string
+  businessDate: string
+  pngDataUrl: string
+}
+
+export interface ExportViberSalesPngResult {
+  success: boolean
+  canceled: boolean
+  message: string
+  filePath?: string
+}
