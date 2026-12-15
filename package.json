@@ -2,7 +2,7 @@
   "name": "oracle-reporting-tool-desktop",
   "description": "Oracle Reporting Tool desktop application",
   "private": true,
-  "version": "1.0.3",
+  "version": "1.0.4",
   "type": "module",
   "main": "electron-build/main.js",
   "scripts": {
