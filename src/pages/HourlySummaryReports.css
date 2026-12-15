@@ -209,3 +209,115 @@
     font-size: 16px;
   }
 }
+
+html[data-theme='dark'] .hourly-summary-reports {
+  border-color: var(--border-color);
+  background: var(--app-surface);
+}
+
+html[data-theme='dark'] .hourly-summary-reports-heading span {
+  color: var(--brand-orange);
+}
+
+html[data-theme='dark'] .hourly-summary-reports-heading h2 {
+  color: var(--text-primary);
+}
+
+html[data-theme='dark'] .hourly-summary-reports-heading p,
+html[data-theme='dark'] .hourly-summary-note {
+  color: var(--text-secondary);
+}
+
+html[data-theme='dark'] .hourly-summary-report-tabs {
+  border-bottom-color: var(--border-color);
+}
+
+html[data-theme='dark'] .hourly-summary-report-tabs button {
+  border-color: #405260;
+  background: #222d37;
+  color: var(--text-secondary);
+}
+
+html[data-theme='dark'] .hourly-summary-report-tabs button:hover {
+  background: #2d3b47;
+  color: var(--text-primary);
+}
+
+html[data-theme='dark'] .hourly-summary-report-tabs button.active {
+  border-color: #c75b28;
+  background: #c75b28;
+  color: #fff;
+}
+
+html[data-theme='dark'] .hourly-summary-table {
+  color: var(--text-primary);
+}
+
+html[data-theme='dark'] .hourly-summary-table th,
+html[data-theme='dark'] .hourly-summary-table td {
+  border-color: #2a3641;
+}
+
+html[data-theme='dark'] .hourly-summary-table th {
+  background: #222d37;
+  color: var(--text-secondary);
+}
+
+html[data-theme='dark'] .hourly-summary-table thead th {
+  background: #242f39;
+  color: var(--text-secondary);
+}
+
+html[data-theme='dark'] .hourly-summary-table thead th:first-child {
+  background: #242f39;
+}
+
+html[data-theme='dark'] .hourly-summary-table th:first-child {
+  background: #1f2831;
+}
+
+html[data-theme='dark'] .hourly-summary-table tbody th {
+  background: #1f2831;
+  color: var(--text-secondary);
+}
+
+html[data-theme='dark'] .hourly-summary-date-button:hover,
+html[data-theme='dark'] .hourly-summary-date-button[aria-pressed='true'] {
+  background: #4a3a1c;
+  color: var(--brand-orange-dark);
+}
+
+html[data-theme='dark'] .hourly-summary-date-button:focus-visible {
+  outline-color: var(--brand-orange);
+}
+
+html[data-theme='dark'] .hourly-summary-table .hourly-summary-selected-date {
+  background: #4a3a1c !important;
+  color: var(--text-primary);
+}
+
+html[data-theme='dark'] .hourly-summary-table .hourly-summary-selected-row > * {
+  background: #4a3a1c !important;
+  color: var(--text-primary);
+}
+
+html[data-theme='dark'] .hourly-summary-section-row th {
+  background: #33291f !important;
+  color: var(--brand-orange-dark);
+}
+
+html[data-theme='dark'] .hourly-summary-subtotal-row th,
+html[data-theme='dark'] .hourly-summary-subtotal-row td {
+  background: #232b33;
+  color: var(--text-primary);
+}
+
+html[data-theme='dark'] .hourly-summary-total-row th,
+html[data-theme='dark'] .hourly-summary-total-row td {
+  background: #33291f;
+  color: var(--text-primary);
+}
+
+html[data-theme='dark'] .hourly-summary-error {
+  color: #f2a49b;
+}

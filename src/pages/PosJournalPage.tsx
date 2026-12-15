@@ -203,7 +203,7 @@ function PosJournalPage() {
       : ''
 
   return (
-    <div className="position-relative">
+    <div className="pos-journal-root position-relative">
       {isBusy && (
         <div
           className="

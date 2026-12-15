@@ -2591,10 +2591,21 @@ html[data-theme='dark'] .dashboard-version-pill {
    POS JOURNAL — minimal
    ========================================================= */
 
+.pos-journal-root {
+  display: flex;
+  flex-direction: column;
+
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
 .pos-journal-page {
   display: flex;
   flex-direction: column;
 
+  flex: 1;
+  min-height: 0;
   width: 100%;
   height: 100%;
   max-width: none;
@@ -2604,6 +2615,7 @@ html[data-theme='dark'] .dashboard-version-pill {
 .pos-journal-workspace {
   display: grid;
   grid-template-columns: clamp(280px, 24vw, 380px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
 
   flex: 1;
   min-height: 0;
@@ -2873,6 +2885,7 @@ html[data-theme='dark'] .dashboard-version-pill {
   padding: 14px 16px;
 
   display: grid;
+  align-content: start;
   gap: 12px;
 }
 
@@ -2908,12 +2921,7 @@ html[data-theme='dark'] .dashboard-version-pill {
 @media (max-width: 1050px) {
   .pos-journal-workspace {
     grid-template-columns: 1fr;
-
-    height: auto;
-  }
-
-  .pos-journal-page {
-    height: auto;
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
   .pos-journal-filter-rail {
@@ -2931,7 +2939,7 @@ html[data-theme='dark'] .dashboard-version-pill {
   }
 
   .pos-journal-viewer {
-    min-height: 480px;
+    min-height: 0;
   }
 }
 
@@ -3700,6 +3708,30 @@ html[data-theme='dark'] ::-webkit-scrollbar-thumb:hover {
 }
 
 @media print {
+  html[data-theme='dark'] {
+    color-scheme: light;
+
+    --app-bg: #ffffff;
+    --app-surface: #ffffff;
+    --bg-main: #ffffff;
+    --bg-surface: #ffffff;
+    --text-primary: #1f1f1f;
+    --text-secondary: #6f6f6f;
+    --text-muted: #6f6f6f;
+    --border-color: #ececec;
+    --brand-orange: #ff6b1a;
+    --brand-orange-dark: #e95b0b;
+    --brand-orange-soft: #fff1e8;
+
+    --bs-body-bg: #ffffff;
+    --bs-body-color: #212529;
+    --bs-secondary-color: #6c757d;
+    --bs-border-color: #dee2e6;
+    --bs-light-bg-subtle: #f8f9fa;
+    --bs-dark-bg-subtle: #212529;
+    --bs-tertiary-bg: #f8f9fa;
+  }
+
   body { background: #ffffff; }
 
   body * { visibility: hidden !important; }
@@ -3707,10 +3739,23 @@ html[data-theme='dark'] ::-webkit-scrollbar-thumb:hover {
   #pos-journal-print-area,
   #pos-journal-print-area * { visibility: visible !important; }
 
+  .app-sidebar,
+  .top-header,
+  .pos-journal-filter-rail,
+  .pos-journal-viewer-toolbar {
+    display: none !important;
+  }
+
+  html,
+  body,
+  #root {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+
   #pos-journal-print-area {
-    position: absolute;
-    top: 0;
-    left: 0;
+    position: static;
     width: 100%;
   }
 
@@ -3718,17 +3763,24 @@ html[data-theme='dark'] ::-webkit-scrollbar-thumb:hover {
   .app-main,
   .main-content {
     display: block;
+    position: static;
     height: auto;
+    margin: 0;
+    padding: 0;
     overflow: visible;
   }
 
+  .pos-journal-root,
   .pos-journal-page,
   .pos-journal-workspace,
   .pos-journal-viewer,
   .pos-journal-list {
+    display: block;
+    position: static;
     max-width: none;
     height: auto;
     min-height: 0;
+    margin: 0;
     padding: 0;
     border: 0;
     box-shadow: none;
@@ -3758,6 +3810,20 @@ html[data-theme='dark'] ::-webkit-scrollbar-thumb:hover {
     font-size: 9pt;
     font-weight: 400;
     line-height: 1.25;
+  }
+
+  #pos-journal-print-area {
+    background: #ffffff !important;
+    color: #1f1f1f !important;
+  }
+
+  #pos-journal-print-area .pos-journal-receipt {
+    background: #ffffff !important;
+    color: #1f1f1f !important;
+  }
+
+  #pos-journal-print-area .pos-journal-receipt pre {
+    color: #1f1f1f !important;
   }
 
   .pos-journal-receipt {

@@ -869,3 +869,436 @@
     flex: 1;
   }
 }
+
+html[data-theme='dark'] .hourly-report-kpi {
+  border-color: var(--border-color);
+  border-left-color: var(--brand-orange);
+  background: var(--app-surface);
+}
+
+html[data-theme='dark'] .hourly-report-kpi.sold {
+  border-left-color: #4aa88f;
+}
+
+html[data-theme='dark'] .hourly-report-kpi.variance {
+  border-left-color: #c9a24d;
+}
+
+html[data-theme='dark'] .hourly-report-kpi.waste {
+  border-left-color: #c85a4a;
+}
+
+html[data-theme='dark'] .hourly-report-kpi span,
+html[data-theme='dark'] .hourly-report-retarding span,
+html[data-theme='dark'] .hourly-report-summary span,
+html[data-theme='dark'] .hourly-pos-comparison-heading p,
+html[data-theme='dark'] .hourly-pos-comparison-empty,
+html[data-theme='dark'] .hourly-production-summary-heading p,
+html[data-theme='dark'] .hourly-production-summary-heading > span,
+html[data-theme='dark'] .hourly-production-manual-percent > span,
+html[data-theme='dark'] .hourly-production-summary-note,
+html[data-theme='dark'] .hourly-production-pos-heading span,
+html[data-theme='dark'] .hourly-production-pos-section > p,
+html[data-theme='dark'] .hourly-production-pos-empty {
+  color: var(--text-secondary);
+}
+
+html[data-theme='dark'] .hourly-report-kpi small,
+html[data-theme='dark'] .hourly-report-retarding small,
+html[data-theme='dark'] .hourly-report-summary small {
+  color: var(--text-muted);
+}
+
+html[data-theme='dark'] .hourly-report-kpi strong,
+html[data-theme='dark'] .hourly-report-retarding strong,
+html[data-theme='dark'] .hourly-report-summary strong,
+html[data-theme='dark'] .hourly-pos-comparison-heading h2,
+html[data-theme='dark'] .hourly-production-summary-heading h2,
+html[data-theme='dark'] .hourly-production-pos-heading h2,
+html[data-theme='dark'] .hourly-production-pos-section h3 {
+  color: var(--text-primary);
+}
+
+html[data-theme='dark'] .hourly-pos-comparison,
+html[data-theme='dark'] .hourly-report-table-wrap,
+html[data-theme='dark'] .hourly-production-summary,
+html[data-theme='dark'] .hourly-production-pos,
+html[data-theme='dark'] .hourly-production-pos-report,
+html[data-theme='dark'] .hourly-report-summary > div {
+  border-color: var(--border-color);
+  background: var(--app-surface);
+}
+
+html[data-theme='dark'] .hourly-pos-comparison-heading,
+html[data-theme='dark'] .hourly-production-summary-heading,
+html[data-theme='dark'] .hourly-production-pos-heading {
+  border-bottom-color: var(--border-color);
+}
+
+html[data-theme='dark'] .hourly-pos-comparison-categories {
+  background: #151d25;
+}
+
+html[data-theme='dark'] .hourly-pos-comparison-categories button {
+  color: var(--text-secondary);
+}
+
+html[data-theme='dark'] .hourly-pos-comparison-categories button.active {
+  background: #2d3b47;
+  color: var(--brand-orange-dark);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+html[data-theme='dark'] .hourly-pos-comparison-categories button:focus-visible {
+  outline-color: var(--brand-orange);
+}
+
+html[data-theme='dark'] .hourly-pos-comparison-table {
+  color: var(--text-primary);
+}
+
+html[data-theme='dark'] .hourly-pos-comparison-table th,
+html[data-theme='dark'] .hourly-pos-comparison-table td {
+  border-bottom-color: #2a3641;
+}
+
+html[data-theme='dark'] .hourly-pos-comparison-table thead th {
+  background: #222d37;
+  color: var(--text-secondary);
+}
+
+html[data-theme='dark'] .hourly-pos-comparison-table tbody th {
+  color: var(--text-secondary);
+}
+
+html[data-theme='dark'] .hourly-pos-comparison-table tbody tr:nth-child(even) {
+  background: #202b34;
+}
+
+html[data-theme='dark'] .hourly-pos-comparison-track {
+  background: #2a3641;
+}
+
+html[data-theme='dark'] .hourly-pos-comparison-bar.sold {
+  background: #4aa88f;
+}
+
+html[data-theme='dark'] .hourly-pos-comparison-bar.waste {
+  background: #c85a4a;
+}
+
+html[data-theme='dark'] .hourly-pos-comparison-note {
+  border-top-color: #2a3641;
+  color: var(--text-secondary);
+}
+
+html[data-theme='dark'] .hourly-report-retarding {
+  border-color: var(--border-color);
+  background: #202b34;
+}
+
+html[data-theme='dark'] .hourly-report-manual-note {
+  border-color: #6b5520;
+  background: #332b18;
+  color: #e8cc8a;
+}
+
+html[data-theme='dark'] .hourly-report-manual-note svg {
+  color: #e8c96a;
+}
+
+html[data-theme='dark'] .hourly-report-manual-note.error {
+  border-color: #6e3a36;
+  background: #3d2426;
+  color: #f2a49b;
+}
+
+html[data-theme='dark'] .hourly-report-table {
+  color: var(--text-primary);
+}
+
+html[data-theme='dark'] .hourly-report-table th,
+html[data-theme='dark'] .hourly-report-table td {
+  border-right-color: #2a3641;
+  border-bottom-color: #2a3641;
+}
+
+html[data-theme='dark'] .hourly-report-table thead th {
+  background: #222d37;
+}
+
+html[data-theme='dark'] .hourly-report-table thead tr:last-child th {
+  background: #222d37;
+  color: var(--text-secondary);
+}
+
+html[data-theme='dark'] .hourly-report-table thead .hourly-report-groups th {
+  color: var(--text-primary);
+}
+
+html[data-theme='dark'] .hourly-report-table thead .hourly-report-good-heading {
+  background: #24402f !important;
+  color: #9fd3ae;
+}
+
+html[data-theme='dark'] .hourly-report-table thead .hourly-report-waste-heading,
+html[data-theme='dark'] .hourly-report-table thead .hourly-report-waste-subheader {
+  background: #4a2b28 !important;
+  color: #f2b0a6;
+}
+
+html[data-theme='dark'] .hourly-report-table thead .hourly-report-good-subheader {
+  background: #1e3a2a !important;
+  color: #9fd3ae;
+}
+
+html[data-theme='dark'] .hourly-report-table thead .hourly-report-groups th:nth-child(2),
+html[data-theme='dark'] .hourly-report-table tbody td:nth-child(2),
+html[data-theme='dark'] .hourly-report-table tfoot td:nth-child(2) {
+  background: #232f3a;
+}
+
+html[data-theme='dark'] .hourly-report-table thead .hourly-report-groups th:nth-child(3),
+html[data-theme='dark'] .hourly-report-table tbody td:nth-child(n+4):nth-child(-n+5),
+html[data-theme='dark'] .hourly-report-table tfoot td:nth-child(n+4):nth-child(-n+5) {
+  background: #223140;
+}
+
+html[data-theme='dark'] .hourly-report-table thead .hourly-report-groups th:nth-child(4),
+html[data-theme='dark'] .hourly-report-table tbody td:nth-child(n+6):nth-child(-n+7),
+html[data-theme='dark'] .hourly-report-table tfoot td:nth-child(n+6):nth-child(-n+7) {
+  background: #1f3429;
+}
+
+html[data-theme='dark'] .hourly-report-table thead .hourly-report-groups th:nth-child(5),
+html[data-theme='dark'] .hourly-report-table thead .hourly-report-groups th:nth-child(6),
+html[data-theme='dark'] .hourly-report-table thead .hourly-report-groups th:nth-child(7),
+html[data-theme='dark'] .hourly-report-table tbody td:nth-child(n+8):nth-child(-n+10),
+html[data-theme='dark'] .hourly-report-table tfoot td:nth-child(n+8):nth-child(-n+10) {
+  background: #1f3429;
+}
+
+html[data-theme='dark'] .hourly-report-table thead .hourly-report-groups th:nth-child(8),
+html[data-theme='dark'] .hourly-report-table tbody td:nth-child(n+11):nth-child(-n+13),
+html[data-theme='dark'] .hourly-report-table tbody td:nth-child(n+14):nth-child(-n+15),
+html[data-theme='dark'] .hourly-report-table tfoot td:nth-child(n+11):nth-child(-n+15),
+html[data-theme='dark'] .hourly-report-table thead tr:nth-child(2) th:nth-child(n+10):nth-child(-n+12),
+html[data-theme='dark'] .hourly-report-table thead tr:nth-child(3) th:nth-child(-n+4) {
+  background: #3a3120;
+}
+
+html[data-theme='dark'] .hourly-report-table thead .hourly-report-groups th:nth-child(9),
+html[data-theme='dark'] .hourly-report-table tbody td:nth-child(n+16):nth-child(-n+18),
+html[data-theme='dark'] .hourly-report-table tbody td:nth-child(n+19):nth-child(-n+20),
+html[data-theme='dark'] .hourly-report-table tfoot td:nth-child(n+16):nth-child(-n+20),
+html[data-theme='dark'] .hourly-report-table thead tr:nth-child(2) th:nth-child(n+13):nth-child(-n+15),
+html[data-theme='dark'] .hourly-report-table thead tr:nth-child(3) th:nth-child(n+5):nth-child(-n+8) {
+  background: #3a2a24;
+}
+
+html[data-theme='dark'] .hourly-report-table thead .hourly-report-groups th:nth-child(10),
+html[data-theme='dark'] .hourly-report-table tbody td:nth-child(n+21):nth-child(-n+23),
+html[data-theme='dark'] .hourly-report-table tbody td:nth-child(n+24):nth-child(-n+25),
+html[data-theme='dark'] .hourly-report-table tfoot td:nth-child(n+21):nth-child(-n+25),
+html[data-theme='dark'] .hourly-report-table thead tr:nth-child(2) th:nth-child(n+16):nth-child(-n+18),
+html[data-theme='dark'] .hourly-report-table thead tr:nth-child(3) th:nth-child(n+9) {
+  background: #332a36;
+}
+
+html[data-theme='dark'] .hourly-report-table thead .hourly-report-groups th:nth-child(11),
+html[data-theme='dark'] .hourly-report-table thead tr:nth-child(2) th:nth-child(n+19):nth-child(-n+20),
+html[data-theme='dark'] .hourly-report-table tbody td:nth-child(n+26):nth-child(-n+27),
+html[data-theme='dark'] .hourly-report-table tfoot td:nth-child(n+26):nth-child(-n+27) {
+  background: #223527;
+}
+
+html[data-theme='dark'] .hourly-report-table thead .hourly-report-groups th:nth-child(12),
+html[data-theme='dark'] .hourly-report-table thead tr:nth-child(2) th:nth-child(n+21),
+html[data-theme='dark'] .hourly-report-table tbody td:nth-child(n+28),
+html[data-theme='dark'] .hourly-report-table tfoot td:nth-child(n+28) {
+  background: #292d3d;
+}
+
+html[data-theme='dark'] .hourly-report-table thead tr:nth-child(2) th:nth-child(1),
+html[data-theme='dark'] .hourly-report-table thead tr:nth-child(2) th:nth-child(3),
+html[data-theme='dark'] .hourly-report-table thead tr:nth-child(2) th:nth-child(5),
+html[data-theme='dark'] .hourly-report-table thead tr:nth-child(2) th:nth-child(7),
+html[data-theme='dark'] .hourly-report-table thead tr:nth-child(2) th:nth-child(10),
+html[data-theme='dark'] .hourly-report-table thead tr:nth-child(2) th:nth-child(13),
+html[data-theme='dark'] .hourly-report-table thead tr:nth-child(2) th:nth-child(16),
+html[data-theme='dark'] .hourly-report-table thead tr:nth-child(2) th:nth-child(18),
+html[data-theme='dark'] .hourly-report-table thead tr:nth-child(3) th:nth-child(1),
+html[data-theme='dark'] .hourly-report-table thead tr:nth-child(3) th:nth-child(5),
+html[data-theme='dark'] .hourly-report-table thead tr:nth-child(3) th:nth-child(9),
+html[data-theme='dark'] .hourly-report-table tbody td:nth-child(2),
+html[data-theme='dark'] .hourly-report-table tbody td:nth-child(4),
+html[data-theme='dark'] .hourly-report-table tbody td:nth-child(6),
+html[data-theme='dark'] .hourly-report-table tbody td:nth-child(8),
+html[data-theme='dark'] .hourly-report-table tbody td:nth-child(10),
+html[data-theme='dark'] .hourly-report-table tbody td:nth-child(11),
+html[data-theme='dark'] .hourly-report-table tbody td:nth-child(16),
+html[data-theme='dark'] .hourly-report-table tbody td:nth-child(21),
+html[data-theme='dark'] .hourly-report-table tbody td:nth-child(26),
+html[data-theme='dark'] .hourly-report-table tbody td:nth-child(28),
+html[data-theme='dark'] .hourly-report-table tfoot td:nth-child(2),
+html[data-theme='dark'] .hourly-report-table tfoot td:nth-child(4),
+html[data-theme='dark'] .hourly-report-table tfoot td:nth-child(6),
+html[data-theme='dark'] .hourly-report-table tfoot td:nth-child(8),
+html[data-theme='dark'] .hourly-report-table tfoot td:nth-child(10),
+html[data-theme='dark'] .hourly-report-table tfoot td:nth-child(11),
+html[data-theme='dark'] .hourly-report-table tfoot td:nth-child(16),
+html[data-theme='dark'] .hourly-report-table tfoot td:nth-child(21),
+html[data-theme='dark'] .hourly-report-table tfoot td:nth-child(26),
+html[data-theme='dark'] .hourly-report-table tfoot td:nth-child(28) {
+  border-left-color: #151d25;
+}
+
+html[data-theme='dark'] .hourly-report-table thead .hourly-report-groups th:first-child {
+  background: #222d37;
+}
+
+html[data-theme='dark'] .hourly-report-table tbody th {
+  background: #1f2831;
+  color: var(--text-secondary);
+}
+
+html[data-theme='dark'] .hourly-report-table tbody .hourly-report-retarding-row th,
+html[data-theme='dark'] .hourly-report-table tbody .hourly-report-retarding-row td {
+  border-bottom-color: #5c4f31;
+  background: #38301f;
+  color: var(--text-primary);
+}
+
+html[data-theme='dark'] .hourly-report-table tfoot th,
+html[data-theme='dark'] .hourly-report-table tfoot td {
+  border-top-color: #7a6438;
+  background: #2c2517;
+  color: var(--text-primary);
+}
+
+html[data-theme='dark'] .hourly-report-table tbody td.hourly-report-good-cell,
+html[data-theme='dark'] .hourly-report-table tfoot td.hourly-report-good-cell {
+  background: #1e3a2a !important;
+  color: #9fd3ae;
+}
+
+html[data-theme='dark'] .hourly-report-table tbody td.hourly-report-waste-cell,
+html[data-theme='dark'] .hourly-report-table tfoot td.hourly-report-waste-cell {
+  background: #402628 !important;
+  color: #f2a49b;
+}
+
+html[data-theme='dark'] .hourly-report-table tbody .hourly-report-retarding-row td.hourly-report-good-cell {
+  background: #24402f !important;
+  color: #9fd3ae;
+}
+
+html[data-theme='dark'] .hourly-report-table tbody .hourly-report-retarding-row td.hourly-report-waste-cell {
+  background: #4a2b28 !important;
+  color: #f2b0a6;
+}
+
+html[data-theme='dark'] .hourly-production-summary-table {
+  color: var(--text-primary);
+}
+
+html[data-theme='dark'] .hourly-production-summary-table th,
+html[data-theme='dark'] .hourly-production-summary-table td {
+  border-bottom-color: #2a3641;
+}
+
+html[data-theme='dark'] .hourly-production-summary-table thead th {
+  background: #222d37;
+  color: var(--text-secondary);
+}
+
+html[data-theme='dark'] .hourly-production-manual-input {
+  border-color: #405260 !important;
+  background: #151d25 !important;
+  color: var(--text-primary) !important;
+}
+
+html[data-theme='dark'] .hourly-production-manual-input:focus {
+  border-color: var(--brand-orange) !important;
+}
+
+html[data-theme='dark'] .hourly-production-summary-note.error {
+  border-color: #6e3a36;
+  background: #3d2426;
+  color: #f2a49b;
+}
+
+html[data-theme='dark'] .hourly-production-summary-table .hourly-production-summary-section th {
+  background: #5a3b26;
+  color: var(--brand-orange-dark);
+}
+
+html[data-theme='dark'] .hourly-production-summary-table .hourly-production-summary-subtotal {
+  background: #33291f;
+}
+
+html[data-theme='dark'] .hourly-production-summary-table .hourly-production-summary-emphasis {
+  background: #42401f;
+  color: var(--text-primary);
+}
+
+html[data-theme='dark'] .hourly-production-summary-table .hourly-production-summary-emphasis th,
+html[data-theme='dark'] .hourly-production-summary-table .hourly-production-summary-emphasis td {
+  border-bottom-color: #6b6228;
+}
+
+html[data-theme='dark'] .hourly-production-summary-totals tr:nth-child(4) {
+  background: #232f3a;
+}
+
+html[data-theme='dark'] .hourly-production-summary-totals tr:nth-child(5) {
+  background: #33291f;
+}
+
+html[data-theme='dark'] .hourly-production-summary-totals tr:nth-child(6) {
+  background: #5a3b26;
+}
+
+html[data-theme='dark'] .hourly-production-summary-totals tr:nth-child(7) {
+  background: #42401f;
+}
+
+html[data-theme='dark'] .hourly-production-summary-totals tr:nth-child(8) {
+  background: #1f4d3a;
+}
+
+html[data-theme='dark'] .hourly-production-pos-table {
+  color: var(--text-primary);
+}
+
+html[data-theme='dark'] .hourly-production-pos-table th,
+html[data-theme='dark'] .hourly-production-pos-table td {
+  border-bottom-color: #2a3641;
+}
+
+html[data-theme='dark'] .hourly-production-pos-table thead th {
+  background: #222d37;
+  color: var(--text-secondary);
+}
+
+html[data-theme='dark'] .hourly-production-pos-table tbody tr:nth-child(even) td,
+html[data-theme='dark'] .hourly-production-pos-table tbody tr:nth-child(even) th {
+  background: #202b34;
+}
+
+html[data-theme='dark'] .hourly-production-pos-table .hourly-production-pos-total th,
+html[data-theme='dark'] .hourly-production-pos-table .hourly-production-pos-total td {
+  border-bottom-color: #6b5a2e;
+  background: #3d341f;
+}
+
+html[data-theme='dark'] .hourly-production-pos-table .hourly-production-pos-waste-total th,
+html[data-theme='dark'] .hourly-production-pos-table .hourly-production-pos-waste-total td {
+  background: #24381f;
+}
+
+html[data-theme='dark'] .hourly-production-allocation-table .hourly-production-allocation-produced th,
+html[data-theme='dark'] .hourly-production-allocation-table .hourly-production-allocation-produced td {
+  border-bottom-color: #3d5a34;
+  background: #24381f;
+}
