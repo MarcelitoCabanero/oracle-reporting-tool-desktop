@@ -8,27 +8,34 @@ export type ManualFieldKey =
   | 'staffMeal'
   | 'wasteDoughGrams'
   | 'wasteFrozenDough'
+  | 'bufferWe'
+  | 'bufferWpl'
+  | 'bufferWs'
   | 'bufferJpops'
   | 'transferred'
 
-export type ManualSummaryInputs = Record<ManualFieldKey, { ring: string; shell: string }>
+type ManualInputPart = 'ring' | 'shell'
+
+export type ManualSummaryInputs = Record<ManualFieldKey, Record<ManualInputPart, string>>
 type StoredSummaryInputs = Awaited<ReturnType<typeof window.api.hourlySales.getSummaryInput>>
 
-const databaseColumnByField: Partial<Record<ManualFieldKey, string>> = {
-  promotions: 'promotions',
-  training: 'training',
-  staffMeal: 'staff_meal',
-  wasteDoughGrams: 'waste_dough_grams',
-  wasteFrozenDough: 'waste_frozen_dough',
-  bufferJpops: 'buffer_jpops',
+const databaseColumnsByField: Partial<Record<ManualFieldKey, Record<ManualInputPart, string>>> = {
+  promotions: { ring: 'promotions_ring', shell: 'promotions_shell' },
+  training: { ring: 'training_ring', shell: 'training_shell' },
+  staffMeal: { ring: 'staff_meal_ring', shell: 'staff_meal_shell' },
+  wasteDoughGrams: { ring: 'waste_dough_grams_ring', shell: 'waste_dough_grams_shell' },
+  wasteFrozenDough: { ring: 'waste_frozen_dough_ring', shell: 'waste_frozen_dough_shell' },
+  bufferWe: { ring: 'buffer_we_ring', shell: 'buffer_we_shell' },
+  bufferWpl: { ring: 'buffer_wpl_ring', shell: 'buffer_wpl_shell' },
+  bufferWs: { ring: 'buffer_ws_ring', shell: 'buffer_ws_shell' },
+  bufferJpops: { ring: 'buffer_jpops_ring', shell: 'buffer_jpops_shell' },
 }
 
 export function manualInputsFromDatabase(values: StoredSummaryInputs['values']): ManualSummaryInputs {
   const result = emptyManualSummaryInputs()
-  for (const [field, column] of Object.entries(databaseColumnByField) as [ManualFieldKey, string][]) {
-    result[field] = {
-      ring: values[`${column}_ring` as keyof typeof values]?.toString() ?? '',
-      shell: values[`${column}_shell` as keyof typeof values]?.toString() ?? '',
+  for (const [field, columns] of Object.entries(databaseColumnsByField) as [ManualFieldKey, Record<ManualInputPart, string>][]) {
+    for (const [part, column] of Object.entries(columns) as [ManualInputPart, string][]) {
+      result[field][part] = values[column as keyof typeof values]?.toString() ?? result[field][part]
     }
   }
   return result
@@ -36,10 +43,10 @@ export function manualInputsFromDatabase(values: StoredSummaryInputs['values']):
 
 export function manualInputsToDatabase(values: ManualSummaryInputs): StoredSummaryInputs['values'] {
   const result: Record<string, number | null> = {}
-  for (const [field, column] of Object.entries(databaseColumnByField) as [ManualFieldKey, string][]) {
-    for (const part of ['ring', 'shell'] as const) {
+  for (const [field, columns] of Object.entries(databaseColumnsByField) as [ManualFieldKey, Record<ManualInputPart, string>][]) {
+    for (const [part, column] of Object.entries(columns) as [ManualInputPart, string][]) {
       const entered = values[field][part]
-      result[`${column}_${part}`] = entered === '' ? null : Number(entered)
+      result[column] = entered === '' ? null : Number(entered)
     }
   }
   return result as unknown as StoredSummaryInputs['values']
@@ -51,6 +58,9 @@ export const manualFieldLabels: Record<ManualFieldKey, string> = {
   staffMeal: 'Staff meal',
   wasteDoughGrams: 'Waste Dough (Grams)',
   wasteFrozenDough: 'Waste Frozen Dough',
+  bufferWe: 'WE',
+  bufferWpl: 'WPL',
+  bufferWs: 'WS',
   bufferJpops: 'Waste JPops',
   transferred: 'Transferred to other stores',
 }
@@ -62,6 +72,9 @@ export function emptyManualSummaryInputs(): ManualSummaryInputs {
     staffMeal: { ring: '', shell: '' },
     wasteDoughGrams: { ring: '', shell: '' },
     wasteFrozenDough: { ring: '', shell: '' },
+    bufferWe: { ring: '0', shell: '0' },
+    bufferWpl: { ring: '0', shell: '0' },
+    bufferWs: { ring: '0', shell: '0' },
     bufferJpops: { ring: '', shell: '' },
     transferred: { ring: '', shell: '' },
   }

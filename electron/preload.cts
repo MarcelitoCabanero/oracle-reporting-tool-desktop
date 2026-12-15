@@ -23,6 +23,7 @@ import type {
 } from './maintenance/maintenance.types.js'
 import type {
   CreateHourlyEntriesInput,
+  DeleteHourlyRecordInput,
   HourlyDailyReportInput,
   HourlyRecordsInput,
   UpdateHourlyRecordInput,
@@ -71,6 +72,8 @@ contextBridge.exposeInMainWorld('api', {
     getVersion: () => ipcRenderer.invoke('app:get-version'),
     getUpdateStatus: () => ipcRenderer.invoke('app:get-update-status') as Promise<AppUpdateStatus>,
     getUpdateProgress: () => ipcRenderer.invoke('app:get-update-progress') as Promise<AppUpdateProgress | null>,
+    getUpdateVersion: () => ipcRenderer.invoke('app:get-update-version') as Promise<string | null>,
+    checkForUpdates: () => ipcRenderer.invoke('app:check-for-updates') as Promise<AppUpdateStatus>,
     installUpdate: () => ipcRenderer.invoke('app:install-update'),
     retryUpdate: () => ipcRenderer.invoke('app:retry-update'),
     onUpdateStatus: (callback: (status: AppUpdateStatus) => void) => {
@@ -82,6 +85,11 @@ contextBridge.exposeInMainWorld('api', {
       const listener = (_event: Electron.IpcRendererEvent, progress: AppUpdateProgress | null) => callback(progress)
       ipcRenderer.on('app:update-progress', listener)
       return () => ipcRenderer.removeListener('app:update-progress', listener)
+    },
+    onUpdateVersion: (callback: (version: string | null) => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, version: string | null) => callback(version)
+      ipcRenderer.on('app:update-version', listener)
+      return () => ipcRenderer.removeListener('app:update-version', listener)
     },
   },
 
@@ -95,6 +103,10 @@ contextBridge.exposeInMainWorld('api', {
       ipcRenderer.invoke('settings:get') as Promise<ConnectionSettingsView>,
     unlockAdmin: (password: string) =>
       ipcRenderer.invoke('settings:admin-unlock', password) as Promise<string>,
+    getDeviceId: (token: string) =>
+      ipcRenderer.invoke('settings:get-device-id', token) as Promise<
+        { success: true; deviceId: string } | { success: false; message: string }
+      >,
     testDatabase: (
       settings: ConnectionSettingsView,
       key: DatabaseKey,
@@ -426,6 +438,11 @@ hourlySales: {
   updateRecord: (input: UpdateHourlyRecordInput) =>
     ipcRenderer.invoke(
       'hourly-sales:update-record',
+      input,
+    ),
+  deleteRecord: (input: DeleteHourlyRecordInput) =>
+    ipcRenderer.invoke(
+      'hourly-sales:delete-record',
       input,
     ),
   getSummaryInput: (input: HourlySummaryInputKey) =>

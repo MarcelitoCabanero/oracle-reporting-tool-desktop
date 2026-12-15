@@ -16,8 +16,23 @@ import type { LocationOption } from '../../electron/settings/settings.types.js'
 import {
   useAuth,
 } from '../auth/useAuth'
+import type { AppUpdateStatus } from '../types/electron'
 
-function LoginPage() {
+interface LoginPageProps {
+  updateStatus: AppUpdateStatus
+  updateActionError: string
+  updateActionInProgress: boolean
+  onInstallUpdate: () => void
+  onRetryUpdate: () => void
+}
+
+function LoginPage({
+  updateStatus,
+  updateActionError,
+  updateActionInProgress,
+  onInstallUpdate,
+  onRetryUpdate,
+}: LoginPageProps) {
   const {
     login,
   } = useAuth()
@@ -286,6 +301,8 @@ function LoginPage() {
         ? 'text-secondary'
         : 'text-danger'
 
+  const updateAvailable = ['available', 'downloading', 'ready', 'error'].includes(updateStatus)
+
   return (
     <>
       {showFirstRunSetup && <FirstRunSetup onComplete={handleFirstRunSetupComplete} />}
@@ -514,6 +531,18 @@ function LoginPage() {
               </div>
             )}
 
+            {updateAvailable && (
+              <div className={`alert ${updateStatus === 'error' ? 'alert-danger' : 'alert-info'} py-2 small`} role="status">
+                {updateActionError || (
+                  updateStatus === 'ready'
+                    ? 'An update is ready to install.'
+                    : updateStatus === 'error'
+                      ? 'The update download failed. Retry to continue.'
+                      : 'A new version is available. Downloading update...'
+                )}
+              </div>
+            )}
+
             {/* System status */}
 
             <div
@@ -579,7 +608,14 @@ function LoginPage() {
             {/* Submit */}
 
             <button
-              type="submit"
+              type={updateAvailable ? 'button' : 'submit'}
+              onClick={updateAvailable
+                ? updateStatus === 'ready'
+                  ? onInstallUpdate
+                  : updateStatus === 'error'
+                    ? onRetryUpdate
+                    : undefined
+                : undefined}
               className="
                 btn
                 btn-primary
@@ -588,15 +624,30 @@ function LoginPage() {
                 fw-semibold
               "
               disabled={
-                loading ||
-                checkingSystem
+                updateAvailable
+                  ? updateActionInProgress ||
+                    updateStatus === 'available' ||
+                    updateStatus === 'downloading'
+                  : loading ||
+                    checkingSystem ||
+                    updateStatus === 'checking'
               }
             >
-              {checkingSystem
-                ? 'Checking system...'
-                : loading
-                  ? 'Signing in...'
-                  : 'Sign In'}
+              {updateAvailable
+                ? updateActionInProgress
+                  ? updateStatus === 'ready' ? 'Restarting to update...' : 'Retrying update...'
+                  : updateStatus === 'ready'
+                    ? 'Restart and install update'
+                    : updateStatus === 'error'
+                      ? 'Retry update'
+                      : 'Downloading update...'
+                : updateStatus === 'checking'
+                  ? 'Checking for updates...'
+                  : checkingSystem
+                    ? 'Checking system...'
+                    : loading
+                      ? 'Signing in...'
+                      : 'Sign In'}
             </button>
 
           </form>

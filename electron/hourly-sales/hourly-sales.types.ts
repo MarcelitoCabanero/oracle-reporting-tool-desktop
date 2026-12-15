@@ -56,6 +56,18 @@ export interface UpdateHourlyRecordResult {
   message: string
 }
 
+export interface DeleteHourlyRecordInput {
+  id: number
+  kind: HourlyEntryKind
+  locationName: string
+}
+
+export interface DeleteHourlyRecordResult {
+  success: boolean
+  syncStatus: 'synced' | 'pending'
+  message: string
+}
+
 export interface HourlyReportSourceRow {
   time: string
   remarks: string

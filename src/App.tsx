@@ -106,6 +106,7 @@ function formatUpdateEta(progress: AppUpdateProgress | null): string {
 function RequiredUpdateScreen({
   status,
   progress,
+  updateVersion,
   actionError,
   actionInProgress,
   onInstall,
@@ -113,6 +114,7 @@ function RequiredUpdateScreen({
 }: {
   status: Exclude<AppUpdateStatus, 'idle' | 'checking'>
   progress: AppUpdateProgress | null
+  updateVersion: string | null
   actionError: string
   actionInProgress: boolean
   onInstall: () => void
@@ -164,6 +166,11 @@ function RequiredUpdateScreen({
         <h1 id="required-update-title" className="h4 fw-bold mb-2">
           Required update
         </h1>
+        {updateVersion && (
+          <p className="small fw-semibold brand-text mb-2">
+            Version {updateVersion}
+          </p>
+        )}
         <p id="required-update-message" className="text-secondary small mb-4">
           {statusMessage}
         </p>
@@ -261,8 +268,9 @@ function App() {
   const [checkingNotifications, setCheckingNotifications] = useState(false)
   const [lastCheckedAt, setLastCheckedAt] = useState<Date | null>(null)
   const [maintenanceAutoLoadTrigger, setMaintenanceAutoLoadTrigger] = useState(0)
-  const [updateStatus, setUpdateStatus] = useState<AppUpdateStatus>('idle')
+  const [updateStatus, setUpdateStatus] = useState<AppUpdateStatus>('checking')
   const [updateProgress, setUpdateProgress] = useState<AppUpdateProgress | null>(null)
+  const [updateVersion, setUpdateVersion] = useState<string | null>(null)
   const [updateActionError, setUpdateActionError] = useState('')
   const [updateActionInProgress, setUpdateActionInProgress] = useState(false)
   const checkingRef = useRef(false)
@@ -277,6 +285,7 @@ function App() {
   useEffect(() => {
     let receivedStatusEvent = false
     let receivedProgressEvent = false
+    let receivedVersionEvent = false
     const unsubscribeStatus = window.api.app.onUpdateStatus((status) => {
       receivedStatusEvent = true
       setUpdateStatus(status)
@@ -285,6 +294,10 @@ function App() {
     const unsubscribeProgress = window.api.app.onUpdateProgress((progress) => {
       receivedProgressEvent = true
       setUpdateProgress(progress)
+    })
+    const unsubscribeVersion = window.api.app.onUpdateVersion((version) => {
+      receivedVersionEvent = true
+      setUpdateVersion(version)
     })
 
     void window.api.app.getUpdateStatus()
@@ -307,11 +320,35 @@ function App() {
         console.error('Unable to read application update progress:', error)
       })
 
+    void window.api.app.getUpdateVersion()
+      .then((version) => {
+        if (!receivedVersionEvent) {
+          setUpdateVersion(version)
+        }
+      })
+      .catch((error: unknown) => {
+        console.error('Unable to read available application update version:', error)
+      })
+
     return () => {
       unsubscribeStatus()
       unsubscribeProgress()
+      unsubscribeVersion()
     }
   }, [])
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      return
+    }
+
+    void window.api.app.checkForUpdates()
+      .then(setUpdateStatus)
+      .catch((error: unknown) => {
+        console.error('Unable to check for application updates from the login screen:', error)
+        setUpdateStatus('idle')
+      })
+  }, [isAuthenticated])
 
   async function installRequiredUpdate() {
     setUpdateActionInProgress(true)
@@ -455,15 +492,17 @@ function App() {
   }, [theme])
 
   if (
-    updateStatus === 'available' ||
-    updateStatus === 'downloading' ||
-    updateStatus === 'ready' ||
-    updateStatus === 'error'
+    isAuthenticated &&
+    (updateStatus === 'available' ||
+      updateStatus === 'downloading' ||
+      updateStatus === 'ready' ||
+      updateStatus === 'error')
   ) {
     return (
       <RequiredUpdateScreen
         status={updateStatus}
         progress={updateProgress}
+        updateVersion={updateVersion}
         actionError={updateActionError}
         actionInProgress={updateActionInProgress}
         onInstall={() => void installRequiredUpdate()}
@@ -539,7 +578,15 @@ case 'deposit':
   }
 
   if (!isAuthenticated) {
-    return <LoginPage />
+    return (
+      <LoginPage
+        updateStatus={updateStatus}
+        updateActionError={updateActionError}
+        updateActionInProgress={updateActionInProgress}
+        onInstallUpdate={() => void installRequiredUpdate()}
+        onRetryUpdate={() => void retryRequiredUpdate()}
+      />
+    )
   }
 
   return (

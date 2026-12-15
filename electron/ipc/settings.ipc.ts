@@ -11,6 +11,7 @@ import {
 import {
   resetLocalDbPool,
 } from '../database/localdb.js'
+import { getLocalSyncDeviceId } from '../hourly-sales/hourly-sales.repository.js'
 import {
   getConnectionSettingsView,
   getFirstRunStoreOptions,
@@ -64,6 +65,14 @@ export function registerSettingsIpc() {
     const token = randomUUID()
     adminSessions.set(token, Date.now() + adminSessionLifetimeMs)
     return token
+  })
+
+  handleIpc('settings:get-device-id', async (_event, token: string) => {
+    requireAdminSession(token)
+    return {
+      success: true as const,
+      deviceId: await getLocalSyncDeviceId(),
+    }
   })
 
   handleIpc('settings:test-database', async (_event, input: ConnectionSettings, key: DatabaseKey, token?: string) => {

@@ -28,3 +28,11 @@ jobs:
         run: npm run release:win
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPDATE_NOTIFICATION_URL: ${{ vars.UPDATE_NOTIFICATION_URL }}
+
+      - name: Notify connected applications
+        run: node scripts/notify-update-release.mjs
+        env:
+          UPDATE_NOTIFICATION_URL: ${{ vars.UPDATE_NOTIFICATION_URL }}
+          UPDATE_NOTIFICATION_SECRET: ${{ secrets.UPDATE_NOTIFICATION_SECRET }}
+          UPDATE_RELEASE_VERSION: ${{ github.ref_name }}

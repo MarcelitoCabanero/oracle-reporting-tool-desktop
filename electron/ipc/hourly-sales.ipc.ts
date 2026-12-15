@@ -2,6 +2,7 @@ import { handleIpc } from './ipc-handler.js'
 
 import {
   createHourlyEntries,
+  deleteHourlyRecord,
   editHourlyRecord,
   getHourlyRecords,
   getHourlyDailyReport,
@@ -17,6 +18,7 @@ import type {
 
 import type {
   CreateHourlyEntriesInput,
+  DeleteHourlyRecordInput,
   HourlyDailyReportInput,
   HourlyRecordsInput,
   UpdateHourlyRecordInput,
@@ -45,6 +47,12 @@ export function registerHourlySalesIpc() {
     'hourly-sales:update-record',
     async (_event, input: UpdateHourlyRecordInput) =>
       editHourlyRecord(input),
+  )
+
+  handleIpc(
+    'hourly-sales:delete-record',
+    async (_event, input: DeleteHourlyRecordInput) =>
+      deleteHourlyRecord(input),
   )
 
   handleIpc(

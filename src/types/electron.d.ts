@@ -699,6 +699,12 @@ interface HourlySummaryInputValues {
   waste_dough_grams_shell: number | null
   waste_frozen_dough_ring: number | null
   waste_frozen_dough_shell: number | null
+  buffer_we_ring: number | null
+  buffer_we_shell: number | null
+  buffer_wpl_ring: number | null
+  buffer_wpl_shell: number | null
+  buffer_ws_ring: number | null
+  buffer_ws_shell: number | null
   buffer_jpops_ring: number | null
   buffer_jpops_shell: number | null
 }
@@ -728,6 +734,18 @@ interface UpdateHourlyRecordResult {
   message: string
 }
 
+interface DeleteHourlyRecordInput {
+  id: number
+  kind: 'produce' | 'waste' | 'transfers'
+  locationName: string
+}
+
+interface DeleteHourlyRecordResult {
+  success: boolean
+  syncStatus: 'synced' | 'pending'
+  message: string
+}
+
 
 declare global {
   interface Window {
@@ -737,10 +755,13 @@ declare global {
           Promise<string>
         getUpdateStatus: () => Promise<AppUpdateStatus>
         getUpdateProgress: () => Promise<AppUpdateProgress | null>
+        getUpdateVersion: () => Promise<string | null>
+        checkForUpdates: () => Promise<AppUpdateStatus>
         installUpdate: () => Promise<void>
         retryUpdate: () => Promise<void>
         onUpdateStatus: (callback: (status: AppUpdateStatus) => void) => () => void
         onUpdateProgress: (callback: (progress: AppUpdateProgress | null) => void) => () => void
+        onUpdateVersion: (callback: (version: string | null) => void) => () => void
       }
 
       auth: {
@@ -752,6 +773,9 @@ declare global {
       settings: {
         get: () => Promise<ConnectionSettingsView>
         unlockAdmin: (password: string) => Promise<string>
+        getDeviceId: (token: string) => Promise<
+          { success: true; deviceId: string } | { success: false; message: string }
+        >
         testDatabase: (
           settings: ConnectionSettingsView,
           key: DatabaseKey,
@@ -975,6 +999,9 @@ hourlySales: {
   updateRecord: (
     input: UpdateHourlyRecordInput,
   ) => Promise<UpdateHourlyRecordResult>
+  deleteRecord: (
+    input: DeleteHourlyRecordInput,
+  ) => Promise<DeleteHourlyRecordResult>
   getSummaryInput: (input: HourlySummaryInputKey) => Promise<{ found: boolean; values: HourlySummaryInputValues }>
   saveSummaryInput: (input: SaveHourlySummaryInput) => Promise<string | null>
 }

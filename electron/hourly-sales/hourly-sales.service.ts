@@ -2,12 +2,15 @@ import {
   loadHourlyRecords,
   loadHourlyReportSources,
   insertHourlyEntries,
+  deleteHourlyRecord as deleteHourlyRecordInRepository,
   updateHourlyRecord,
 } from './hourly-sales.repository.js'
 
 import type {
   CreateHourlyEntriesInput,
   CreateHourlyEntriesResult,
+  DeleteHourlyRecordInput,
+  DeleteHourlyRecordResult,
   HourlyDailyReport,
   HourlyDailyReportInput,
   HourlyDailyRow,
@@ -510,5 +513,34 @@ export async function editHourlyRecord(
     message: syncError
       ? `${input.kind === 'produce' ? 'Produce' : input.kind === 'waste' ? 'Waste' : 'Transfer'} record updated. Synchronization is pending and will retry automatically.`
       : `${input.kind === 'produce' ? 'Produce' : input.kind === 'waste' ? 'Waste' : 'Transfer'} record updated.`,
+  }
+}
+
+export async function deleteHourlyRecord(
+  input: DeleteHourlyRecordInput,
+): Promise<DeleteHourlyRecordResult> {
+  if (!['produce', 'waste', 'transfers'].includes(input.kind)) {
+    throw new Error('Choose a valid transaction type.')
+  }
+
+  if (!Number.isSafeInteger(input.id) || input.id <= 0) {
+    throw new Error('The selected record is invalid.')
+  }
+
+  if (!input.locationName.trim() || input.locationName.length > 50) {
+    throw new Error('A valid location is required.')
+  }
+
+  const syncPending = await deleteHourlyRecordInRepository(input)
+  const kindLabel = input.kind === 'produce'
+    ? 'Produce'
+    : input.kind === 'waste' ? 'Waste' : 'Transfer'
+
+  return {
+    success: true,
+    syncStatus: syncPending ? 'pending' : 'synced',
+    message: syncPending
+      ? `${kindLabel} record deleted locally. OracleDB deletion is pending and will retry automatically.`
+      : `${kindLabel} record deleted successfully.`,
   }
 }

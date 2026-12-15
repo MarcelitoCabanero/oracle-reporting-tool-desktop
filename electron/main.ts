@@ -35,8 +35,10 @@ const __dirname = path.dirname(__filename)
 
 let mainWindow: BrowserWindow | null = null
 const { autoUpdater } = updater
-const updateCheckIntervalMs = 5 * 60 * 1000
+const updateCheckIntervalMs = 60 * 1000
+const updateCheckDebounceMs = 15 * 1000
 let updateCheckInFlight = false
+let lastUpdateCheckAt = 0
 
 type AppUpdateStatus =
   | 'checking'
@@ -55,7 +57,13 @@ interface AppUpdateProgress {
 
 let appUpdateStatus: AppUpdateStatus = 'idle'
 let appUpdateProgress: AppUpdateProgress | null = null
+let availableUpdateVersion: string | null = null
 let updateFound = false
+let updateNotificationSocket: WebSocket | null = null
+let updateNotificationReconnectTimer: NodeJS.Timeout | null = null
+let updateNotificationReconnectAttempt = 0
+let isQuitting = false
+let updateCheckQueued = false
 
 async function runConfiguredDatabaseMigrations() {
   const targets = [
@@ -85,10 +93,10 @@ function sendUpdateProgress(progress: AppUpdateProgress | null) {
   mainWindow?.webContents.send('app:update-progress', progress)
 }
 
-async function checkForUpdates() {
+async function checkForUpdates(force = false) {
+  const now = Date.now()
   if (
     !app.isPackaged ||
-    updateCheckInFlight ||
     appUpdateStatus === 'available' ||
     appUpdateStatus === 'downloading' ||
     appUpdateStatus === 'ready'
@@ -96,7 +104,17 @@ async function checkForUpdates() {
     return
   }
 
+  if (updateCheckInFlight) {
+    updateCheckQueued = updateCheckQueued || force
+    return
+  }
+
+  if (!force && now - lastUpdateCheckAt < updateCheckDebounceMs) {
+    return
+  }
+
   updateCheckInFlight = true
+  lastUpdateCheckAt = now
   try {
     await autoUpdater.checkForUpdates()
   } catch (error) {
@@ -104,7 +122,162 @@ async function checkForUpdates() {
     sendUpdateStatus(updateFound ? 'error' : 'idle')
   } finally {
     updateCheckInFlight = false
+    if (updateCheckQueued) {
+      updateCheckQueued = false
+      void checkForUpdates(true)
+    }
   }
+}
+
+function initializeAutoUpdater() {
+  if (!app.isPackaged) {
+    return
+  }
+
+  autoUpdater.autoDownload = true
+  autoUpdater.autoInstallOnAppQuit = true
+  autoUpdater.on('checking-for-update', () => {
+    if (!updateFound) {
+      sendUpdateStatus('checking')
+    }
+  })
+  autoUpdater.on('update-available', (updateInfo) => {
+    updateFound = true
+    availableUpdateVersion = updateInfo.version
+    mainWindow?.webContents.send('app:update-version', availableUpdateVersion)
+    sendUpdateStatus('available')
+  })
+  autoUpdater.on('download-progress', (progressInfo) => {
+    sendUpdateStatus('downloading')
+    sendUpdateProgress({
+      percent: Number.isFinite(progressInfo.percent)
+        ? Math.min(100, Math.max(0, progressInfo.percent))
+        : 0,
+      transferred: Number(progressInfo.transferred) || 0,
+      total: Number(progressInfo.total) || 0,
+      bytesPerSecond: Number(progressInfo.bytesPerSecond) || 0,
+    })
+  })
+  autoUpdater.on('update-downloaded', () => {
+    sendUpdateProgress({
+      percent: 100,
+      transferred: appUpdateProgress?.total ?? 0,
+      total: appUpdateProgress?.total ?? 0,
+      bytesPerSecond: 0,
+    })
+    sendUpdateStatus('ready')
+  })
+  autoUpdater.on('update-not-available', () => {
+    sendUpdateStatus(updateFound ? 'error' : 'idle')
+  })
+  autoUpdater.on('error', (error) => {
+    console.error('Application update check failed:', error)
+    sendUpdateStatus(updateFound ? 'error' : 'idle')
+  })
+
+  void checkForUpdates(true)
+  setInterval(checkForUpdates, updateCheckIntervalMs)
+  void startUpdateNotificationSocket()
+    .catch((error: unknown) => {
+      console.error('Unable to initialize update notifications:', error)
+    })
+}
+
+function isReleaseNotification(
+  value: unknown,
+): value is { type: 'release'; version: string } {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'type' in value &&
+    value.type === 'release' &&
+    'version' in value &&
+    typeof value.version === 'string'
+  )
+}
+
+function scheduleUpdateNotificationReconnect(webSocketUrl: string) {
+  if (isQuitting || updateNotificationReconnectTimer) {
+    return
+  }
+
+  const delayMs = Math.min(60_000, 2_000 * (2 ** updateNotificationReconnectAttempt))
+  updateNotificationReconnectAttempt += 1
+  updateNotificationReconnectTimer = setTimeout(() => {
+    updateNotificationReconnectTimer = null
+    connectUpdateNotificationSocket(webSocketUrl)
+  }, delayMs)
+  updateNotificationReconnectTimer.unref()
+}
+
+function connectUpdateNotificationSocket(webSocketUrl: string) {
+  if (isQuitting) {
+    return
+  }
+
+  const socket = new WebSocket(webSocketUrl)
+  updateNotificationSocket = socket
+
+  socket.addEventListener('open', () => {
+    updateNotificationReconnectAttempt = 0
+    console.info('Connected to GitHub release update notifications.')
+  })
+
+  socket.addEventListener('message', (event) => {
+    let message: unknown
+    try {
+      message = JSON.parse(String(event.data))
+    } catch (error) {
+      console.error('Received an invalid GitHub release notification:', error)
+      return
+    }
+
+    if (!isReleaseNotification(message)) {
+      console.warn('Received an unsupported GitHub release notification.')
+      return
+    }
+
+    console.info(`GitHub release ${message.version} detected; checking for updates.`)
+    void checkForUpdates(true)
+  })
+
+  socket.addEventListener('error', () => {
+    console.warn('GitHub release notification connection failed.')
+    socket.close()
+  })
+
+  socket.addEventListener('close', () => {
+    if (updateNotificationSocket === socket) {
+      updateNotificationSocket = null
+    }
+    scheduleUpdateNotificationReconnect(webSocketUrl)
+  })
+}
+
+async function startUpdateNotificationSocket() {
+  if (!app.isPackaged) {
+    return
+  }
+
+  const configPath = path.join(__dirname, 'update-notification.json')
+  const configContents = await fs.readFile(configPath, 'utf8')
+  const config: unknown = JSON.parse(configContents)
+  if (
+    typeof config !== 'object' ||
+    config === null ||
+    !('webSocketUrl' in config) ||
+    typeof config.webSocketUrl !== 'string' ||
+    config.webSocketUrl.trim() === ''
+  ) {
+    console.warn('GitHub release notifications are not configured; periodic update checks remain enabled.')
+    return
+  }
+
+  const updateUrl = new URL(config.webSocketUrl)
+  if (updateUrl.protocol !== 'wss:') {
+    throw new Error('The update notification WebSocket URL must use wss://.')
+  }
+  connectUpdateNotificationSocket(updateUrl.toString())
 }
 
 function createWindow() {
@@ -132,7 +305,7 @@ function createWindow() {
   if (app.isPackaged) {
     void mainWindow.loadFile(path.join(__dirname, '../dist/index.html'))
   } else {
-    void mainWindow.loadURL('http://localhost:5173')
+    void mainWindow.loadURL('http://localhost:5172')
   }
 }
 ipcMain.handle('app:get-version', () => {
@@ -142,6 +315,13 @@ ipcMain.handle('app:get-version', () => {
 ipcMain.handle('app:get-update-status', () => appUpdateStatus)
 
 ipcMain.handle('app:get-update-progress', () => appUpdateProgress)
+
+ipcMain.handle('app:get-update-version', () => availableUpdateVersion)
+
+ipcMain.handle('app:check-for-updates', async () => {
+  await checkForUpdates()
+  return appUpdateStatus
+})
 
 ipcMain.handle('app:install-update', () => {
   if (!app.isPackaged) {
@@ -156,7 +336,13 @@ ipcMain.handle('app:retry-update', async () => {
     throw new Error('There is no required application update to retry.')
   }
 
-  await checkForUpdates()
+  if (appUpdateStatus === 'downloading') {
+    throw new Error('The application update is already downloading.')
+  }
+
+  sendUpdateProgress(null)
+  sendUpdateStatus('downloading')
+  await autoUpdater.downloadUpdate()
 })
 
 registerAuthIpc()
@@ -237,60 +423,21 @@ ipcMain.handle('pos-journal:export-pdf', async (_event, checkNumber: string) => 
 
 app.whenReady().then(async () => {
   app.setAppUserModelId('com.cfi.oracle-reporting-tool')
+  initializeAutoUpdater()
+  app.on('browser-window-focus', () => {
+    void checkForUpdates()
+  })
   await runConfiguredDatabaseMigrations()
   createWindow()
   setInterval(() => void runConfiguredDatabaseMigrations(), 60_000)
   retryPendingHourlySync()
   setInterval(retryPendingHourlySync, 60_000)
 
-  if (app.isPackaged) {
-    autoUpdater.autoDownload = true
-    autoUpdater.autoInstallOnAppQuit = true
-    autoUpdater.on('checking-for-update', () => {
-      if (!updateFound) {
-        sendUpdateStatus('checking')
-      }
-    })
-    autoUpdater.on('update-available', () => {
-      updateFound = true
-      sendUpdateStatus('available')
-    })
-    autoUpdater.on('download-progress', (progressInfo) => {
-      sendUpdateStatus('downloading')
-      sendUpdateProgress({
-        percent: Number.isFinite(progressInfo.percent)
-          ? Math.min(100, Math.max(0, progressInfo.percent))
-          : 0,
-        transferred: Number(progressInfo.transferred) || 0,
-        total: Number(progressInfo.total) || 0,
-        bytesPerSecond: Number(progressInfo.bytesPerSecond) || 0,
-      })
-    })
-    autoUpdater.on('update-downloaded', () => {
-      sendUpdateProgress({
-        percent: 100,
-        transferred: appUpdateProgress?.total ?? 0,
-        total: appUpdateProgress?.total ?? 0,
-        bytesPerSecond: 0,
-      })
-      sendUpdateStatus('ready')
-    })
-    autoUpdater.on('update-not-available', () => {
-      sendUpdateStatus(updateFound ? 'error' : 'idle')
-    })
-    autoUpdater.on('error', (error) => {
-      console.error('Application update check failed:', error)
-      sendUpdateStatus(updateFound ? 'error' : 'idle')
-    })
-
-    setTimeout(checkForUpdates, 3000)
-    setInterval(checkForUpdates, updateCheckIntervalMs)
-  }
-
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createWindow()
     }
+    void checkForUpdates()
   })
 })
 
@@ -298,4 +445,13 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit()
   }
+})
+
+app.on('before-quit', () => {
+  isQuitting = true
+  if (updateNotificationReconnectTimer) {
+    clearTimeout(updateNotificationReconnectTimer)
+    updateNotificationReconnectTimer = null
+  }
+  updateNotificationSocket?.close()
 })
