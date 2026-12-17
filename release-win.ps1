@@ -286,6 +286,35 @@ try {
 
     Write-Host "`nConfiguring update notifications..." -ForegroundColor Yellow
 
+    if (
+        $env:GITHUB_ACTIONS -ne "true" -and
+        [string]::IsNullOrWhiteSpace($env:UPDATE_NOTIFICATION_URL)
+    ) {
+        Write-Host "UPDATE_NOTIFICATION_URL is not set locally; checking the GitHub repository variable..." -ForegroundColor Yellow
+
+        $VariableOutput = & gh variable get UPDATE_NOTIFICATION_URL --repo $Repo 2>&1
+        $VariableExitCode = $LASTEXITCODE
+
+        if ($VariableExitCode -eq 0) {
+            $NotificationUrl = ($VariableOutput | Out-String).Trim()
+            if ([string]::IsNullOrWhiteSpace($NotificationUrl)) {
+                throw "The GitHub repository variable UPDATE_NOTIFICATION_URL is empty."
+            }
+
+            $env:UPDATE_NOTIFICATION_URL = $NotificationUrl
+            Write-Host "Loaded UPDATE_NOTIFICATION_URL from the GitHub repository variable." -ForegroundColor Green
+        }
+        else {
+            $VariableError = $VariableOutput | Out-String
+            if ($VariableError -match '(?i)404|not found') {
+                Write-Host "The GitHub repository variable is not configured; update notifications will remain disabled for this build." -ForegroundColor Yellow
+            }
+            else {
+                throw "Unable to read the GitHub repository variable UPDATE_NOTIFICATION_URL. GitHub returned: $VariableError"
+            }
+        }
+    }
+
     Invoke-CommandChecked "npm" @(
         "run",
         "configure:update-notifications"

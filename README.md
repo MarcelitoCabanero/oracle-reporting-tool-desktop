@@ -123,7 +123,7 @@ The Cloudflare Worker in `update-notifier/` relays authenticated release notific
 
 1. From `update-notifier/`, sign in with `npx wrangler login` and deploy with `npx wrangler deploy`.
 2. From the same directory, set the Worker secret with `npx wrangler secret put UPDATE_NOTIFICATION_SECRET`. Use the same random value for the GitHub Actions repository secret named `UPDATE_NOTIFICATION_SECRET`.
-3. Add a GitHub Actions repository variable named `UPDATE_NOTIFICATION_URL` with the Worker base URL, such as `https://oracle-reporting-update-notifier.<your-workers-subdomain>.workers.dev`.
+3. Add a GitHub Actions repository variable named `UPDATE_NOTIFICATION_URL` with the Worker base URL, such as `https://oracle-reporting-update-notifier.<your-workers-subdomain>.workers.dev`. Local `npm run release:win` builds read this variable using the authenticated GitHub CLI when it is not already set in the environment.
 4. Publish a new tagged version so the installer includes the WebSocket URL. Existing installations must receive this first WebSocket-enabled version through their current update check; subsequent releases notify connected apps immediately.
 
 If the Worker URL and secret are unset, releases still publish and apps keep using startup, focus, and periodic update checks.
