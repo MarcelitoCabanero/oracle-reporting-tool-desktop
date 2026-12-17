@@ -5,6 +5,7 @@ import {
 } from 'react'
 
 import {
+  AlertTriangle,
   CalendarDays,
   Download,
   Layers3,
@@ -16,6 +17,25 @@ import {
 type MenuItemTab =
   | 'sales-type'
   | 'summary'
+
+type MenuItemDataSource =
+  | 'local'
+  | 'hq'
+  | 'hybrid'
+  | 'none'
+
+interface HybridSourceMeta {
+  dataSource: MenuItemDataSource
+  localDaysCount: number
+  hqDaysCount: number
+  warning?: string
+}
+
+const emptyHybridMeta: HybridSourceMeta = {
+  dataSource: 'none',
+  localDaysCount: 0,
+  hqDaysCount: 0,
+}
 
 interface SalesTypeRow {
   itemNumber: string
@@ -62,6 +82,8 @@ interface MenuItemPageState {
   summaryRows: SummaryRow[]
   salesTotals: Totals
   summaryTotals: Totals
+  salesMeta: HybridSourceMeta
+  summaryMeta: HybridSourceMeta
   majorGroups: string[]
   selectedMajorGroup: string
   selectedSalesType: string
@@ -228,6 +250,22 @@ function MenuItemPage() {
   ] =
     useState<Totals>(
       savedState?.summaryTotals ?? emptyTotals,
+    )
+
+  const [
+    salesMeta,
+    setSalesMeta,
+  ] =
+    useState<HybridSourceMeta>(
+      savedState?.salesMeta ?? emptyHybridMeta,
+    )
+
+  const [
+    summaryMeta,
+    setSummaryMeta,
+  ] =
+    useState<HybridSourceMeta>(
+      savedState?.summaryMeta ?? emptyHybridMeta,
     )
 
   const [
@@ -494,6 +532,13 @@ function MenuItemPage() {
             result.totals,
           )
 
+          setSalesMeta({
+            dataSource: result.dataSource,
+            localDaysCount: result.localDaysCount,
+            hqDaysCount: result.hqDaysCount,
+            warning: result.warning,
+          })
+
           setSelectedSalesType(
             '',
           )
@@ -501,6 +546,8 @@ function MenuItemPage() {
           setKeyword(
             '',
           )
+        } else {
+          setSalesMeta(emptyHybridMeta)
         }
 
         return
@@ -532,6 +579,13 @@ function MenuItemPage() {
           result.totals,
         )
 
+        setSummaryMeta({
+          dataSource: result.dataSource,
+          localDaysCount: result.localDaysCount,
+          hqDaysCount: result.hqDaysCount,
+          warning: result.warning,
+        })
+
         setMajorGroups(
           result.majorGroups,
         )
@@ -543,6 +597,8 @@ function MenuItemPage() {
         setKeyword(
           '',
         )
+      } else {
+        setSummaryMeta(emptyHybridMeta)
       }
     } catch (error) {
       console.error(
@@ -673,6 +729,21 @@ function MenuItemPage() {
       ? salesTotals
       : summaryTotals
 
+  const currentMeta =
+    activeTab ===
+    'sales-type'
+      ? salesMeta
+      : summaryMeta
+
+  const sourceBadgeLabel =
+    currentMeta.dataSource === 'hybrid'
+      ? `Hybrid (${currentMeta.localDaysCount}d Local + ${currentMeta.hqDaysCount}d HQ)`
+      : currentMeta.dataSource === 'hq'
+        ? `HQDB (${currentMeta.hqDaysCount}d)`
+        : currentMeta.dataSource === 'local'
+          ? `Local POS (${currentMeta.localDaysCount}d)`
+          : ''
+
   const sourceCount =
     activeTab ===
     'sales-type'
@@ -706,6 +777,8 @@ function MenuItemPage() {
         summaryRows,
         salesTotals,
         summaryTotals,
+        salesMeta,
+        summaryMeta,
         majorGroups,
         selectedMajorGroup,
         selectedSalesType,
@@ -719,10 +792,12 @@ function MenuItemPage() {
       lastSuccess,
       majorGroups,
       message,
+      salesMeta,
       salesRows,
       salesTotals,
       selectedMajorGroup,
       selectedSalesType,
+      summaryMeta,
       summaryRows,
       summaryTotals,
     ])
@@ -929,6 +1004,16 @@ style={{
         </div>
       </div>
 
+      {currentMeta.warning && (
+        <div
+          className="alert alert-warning py-2 px-3 small mb-2 d-flex align-items-center gap-2"
+          role="alert"
+        >
+          <AlertTriangle size={15} className="flex-shrink-0" />
+          <span>{currentMeta.warning}</span>
+        </div>
+      )}
+
       <div className="row g-2 mb-3">
         <CompactMetric
           label="Qty"
@@ -1002,10 +1087,18 @@ style={{
           : 'Menu Item Summary'}
       </h2>
 
-      <div className="small text-secondary">
-        {hasFilter
-          ? `Showing ${visibleCount} of ${sourceCount} record(s)`
-          : `${sourceCount} record(s) loaded`}
+      <div className="d-flex flex-wrap align-items-center gap-2">
+        <div className="small text-secondary">
+          {hasFilter
+            ? `Showing ${visibleCount} of ${sourceCount} record(s)`
+            : `${sourceCount} record(s) loaded`}
+        </div>
+
+        {sourceBadgeLabel && (
+          <span className="badge text-bg-light border text-secondary fw-normal">
+            Source: <strong className="fw-semibold">{sourceBadgeLabel}</strong>
+          </span>
+        )}
       </div>
     </div>
 

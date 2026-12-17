@@ -6,9 +6,20 @@ import {
 import type {
   MenuItemBySalesTypeResult,
   MenuItemDateRangeInput,
+  MenuItemHybridMeta,
   MenuItemSummaryResult,
   MenuItemTotals,
 } from './menuitem.types.js'
+
+const EMPTY_META: MenuItemHybridMeta = {
+  dataSource: 'none',
+  localDaysCount: 0,
+  hqDaysCount: 0,
+}
+
+function roundMoney(value: number): number {
+  return Math.round(value * 100) / 100
+}
 
 function validDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
@@ -35,12 +46,12 @@ function totals(
     netSales: number
   }>,
 ): MenuItemTotals {
-  return rows.reduce(
-    (sum, row) => ({
-      qty: sum.qty + row.qty,
-      grossAmount: sum.grossAmount + row.grossAmount,
-      itemDiscount: sum.itemDiscount + row.itemDiscount,
-      netSales: sum.netSales + row.netSales,
+  const sum = rows.reduce(
+    (acc, row) => ({
+      qty: acc.qty + row.qty,
+      grossAmount: acc.grossAmount + row.grossAmount,
+      itemDiscount: acc.itemDiscount + row.itemDiscount,
+      netSales: acc.netSales + row.netSales,
     }),
     {
       qty: 0,
@@ -49,6 +60,13 @@ function totals(
       netSales: 0,
     },
   )
+
+  return {
+    qty: sum.qty,
+    grossAmount: roundMoney(sum.grossAmount),
+    itemDiscount: roundMoney(sum.itemDiscount),
+    netSales: roundMoney(sum.netSales),
+  }
 }
 
 export async function loadMenuItemsBySalesType(
@@ -62,11 +80,12 @@ export async function loadMenuItemsBySalesType(
       message: error,
       rows: [],
       totals: totals([]),
+      ...EMPTY_META,
     }
   }
 
   try {
-    const rows = await getMenuItemsBySalesType(
+    const data = await getMenuItemsBySalesType(
       input.dateFrom,
       input.dateTo,
     )
@@ -74,11 +93,15 @@ export async function loadMenuItemsBySalesType(
     return {
       success: true,
       message:
-        rows.length === 0
+        data.rows.length === 0
           ? 'No Menu Item by Sales Type records found.'
-          : `${rows.length} Menu Item by Sales Type record(s) found.`,
-      rows,
-      totals: totals(rows),
+          : `${data.rows.length} Menu Item by Sales Type record(s) found.`,
+      rows: data.rows,
+      totals: totals(data.rows),
+      dataSource: data.dataSource,
+      localDaysCount: data.localDaysCount,
+      hqDaysCount: data.hqDaysCount,
+      warning: data.warning,
     }
   } catch (error) {
     console.error('Load Menu Item by Sales Type failed:', error)
@@ -91,6 +114,7 @@ export async function loadMenuItemsBySalesType(
           : 'Unable to load Menu Item by Sales Type.',
       rows: [],
       totals: totals([]),
+      ...EMPTY_META,
     }
   }
 }
@@ -107,18 +131,19 @@ export async function loadMenuItemSummary(
       rows: [],
       totals: totals([]),
       majorGroups: [],
+      ...EMPTY_META,
     }
   }
 
   try {
-    const rows = await getMenuItemSummary(
+    const data = await getMenuItemSummary(
       input.dateFrom,
       input.dateTo,
     )
 
     const majorGroups = Array.from(
       new Set(
-        rows
+        data.rows
           .map((row) => row.majorGroup.trim())
           .filter(Boolean),
       ),
@@ -127,12 +152,16 @@ export async function loadMenuItemSummary(
     return {
       success: true,
       message:
-        rows.length === 0
+        data.rows.length === 0
           ? 'No Menu Item Summary records found.'
-          : `${rows.length} Menu Item Summary record(s) found.`,
-      rows,
-      totals: totals(rows),
+          : `${data.rows.length} Menu Item Summary record(s) found.`,
+      rows: data.rows,
+      totals: totals(data.rows),
       majorGroups,
+      dataSource: data.dataSource,
+      localDaysCount: data.localDaysCount,
+      hqDaysCount: data.hqDaysCount,
+      warning: data.warning,
     }
   } catch (error) {
     console.error('Load Menu Item Summary failed:', error)
@@ -146,6 +175,7 @@ export async function loadMenuItemSummary(
       rows: [],
       totals: totals([]),
       majorGroups: [],
+      ...EMPTY_META,
     }
   }
 }
