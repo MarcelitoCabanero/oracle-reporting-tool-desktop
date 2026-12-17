@@ -500,11 +500,17 @@ interface MenuItemTotals {
   netSales: number
 }
 
+type MenuItemDataSource = 'local' | 'hq' | 'hybrid' | 'none'
+
 interface MenuItemBySalesTypeResult {
   success: boolean
   message: string
   rows: MenuItemBySalesTypeRow[]
   totals: MenuItemTotals
+  dataSource: MenuItemDataSource
+  localDaysCount: number
+  hqDaysCount: number
+  warning?: string
 }
 
 interface MenuItemSummaryResult {
@@ -513,6 +519,10 @@ interface MenuItemSummaryResult {
   rows: MenuItemSummaryRow[]
   totals: MenuItemTotals
   majorGroups: string[]
+  dataSource: MenuItemDataSource
+  localDaysCount: number
+  hqDaysCount: number
+  warning?: string
 }
 interface MenuItemExportResult {
   success: boolean

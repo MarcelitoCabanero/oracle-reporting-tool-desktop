@@ -31,14 +31,23 @@ export interface MenuItemTotals {
   netSales: number
 }
 
-export interface MenuItemBySalesTypeResult {
+export type MenuItemDataSource = 'local' | 'hq' | 'hybrid' | 'none'
+
+export interface MenuItemHybridMeta {
+  dataSource: MenuItemDataSource
+  localDaysCount: number
+  hqDaysCount: number
+  warning?: string
+}
+
+export interface MenuItemBySalesTypeResult extends MenuItemHybridMeta {
   success: boolean
   message: string
   rows: MenuItemBySalesTypeRow[]
   totals: MenuItemTotals
 }
 
-export interface MenuItemSummaryResult {
+export interface MenuItemSummaryResult extends MenuItemHybridMeta {
   success: boolean
   message: string
   rows: MenuItemSummaryRow[]
