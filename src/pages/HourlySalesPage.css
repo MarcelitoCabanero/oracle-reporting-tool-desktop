@@ -756,6 +756,11 @@
   font-weight: 650;
 }
 
+.hourly-sales-refresh-icon {
+  width: 40px;
+  padding: 0;
+}
+
 .hourly-sales-refresh:hover:not(:disabled) {
   background: #f8f6f2;
 }

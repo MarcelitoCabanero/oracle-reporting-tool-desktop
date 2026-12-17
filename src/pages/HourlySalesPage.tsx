@@ -1069,6 +1069,7 @@ function HourlySalesPage() {
   const [loadedStartDate, setLoadedStartDate] = useState(() => readSavedHourlyDateRange()?.startDate ?? '')
   const [loadedEndDate, setLoadedEndDate] = useState(() => readSavedHourlyDateRange()?.endDate ?? '')
   const [datePickerOpen, setDatePickerOpen] = useState(false)
+  const [datePickerMode, setDatePickerMode] = useState<'range' | 'single'>('range')
   const [calendarMonth, setCalendarMonth] = useState(() => {
     const today = new Date()
     return new Date(today.getFullYear(), today.getMonth(), 1)
@@ -1178,6 +1179,7 @@ function HourlySalesPage() {
   }
 
   function openDatePicker() {
+    setDatePickerMode('range')
     if (loadedStartDate && loadedEndDate) {
       setStartDate(loadedStartDate)
       setEndDate(loadedEndDate)
@@ -1188,8 +1190,24 @@ function HourlySalesPage() {
     setDatePickerOpen(true)
   }
 
+  function openTransactionDatePicker() {
+    setStartDate(transactionDate)
+    setEndDate(transactionDate)
+    const selectedDate = new Date(`${transactionDate}T00:00:00`)
+    setCalendarMonth(new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1))
+    setRangeAnchor(null)
+    setDatePickerMode('single')
+    setDatePickerOpen(true)
+  }
+
   function chooseCalendarDate(date: Date) {
     const key = dateKey(date)
+    if (datePickerMode === 'single') {
+      setStartDate(key)
+      setEndDate(key)
+      setRangeAnchor(null)
+      return
+    }
     if (!rangeAnchor) {
       setStartDate(key)
       setEndDate('')
@@ -1202,6 +1220,13 @@ function HourlySalesPage() {
   }
 
   function loadSelectedDates() {
+    if (datePickerMode === 'single') {
+      if (!startDate) return
+      setTransactionDate(startDate)
+      setSelectedRecord(null)
+      setDatePickerOpen(false)
+      return
+    }
     const end = endDate || startDate
     if (!startDate || !end || startDate > end) return
     setLoadedStartDate(startDate)
@@ -1279,29 +1304,30 @@ function HourlySalesPage() {
         <div className="hourly-sales-report-controls">
           {view === 'transactions' ? (
             <>
-              <div className="hourly-sales-date">
-                <CalendarDays size={15} aria-hidden="true" />
-                <label htmlFor="hourly-transaction-date">Date</label>
-                <input
-                  id="hourly-transaction-date"
-                  aria-label="Transaction date"
-                  type="date"
-                  value={transactionDate}
-                  onChange={(event) => {
-                    setTransactionDate(event.target.value)
-                    setSelectedRecord(null)
-                  }}
-                  required
-                />
+              <div className="hourly-sales-date-actions">
+                <div className="hourly-sales-selected-date">
+                  <CalendarDays size={16} aria-hidden="true" />
+                  <span>{displayDate(transactionDate)}</span>
+                </div>
+                <button
+                  className="hourly-sales-select-date"
+                  type="button"
+                  onClick={openTransactionDatePicker}
+                  aria-expanded={datePickerOpen && datePickerMode === 'single'}
+                  aria-controls="hourly-sales-date-picker"
+                >
+                  <CalendarDays size={16} aria-hidden="true" />
+                  Select Date
+                </button>
               </div>
               <button
                 className="hourly-sales-refresh"
                 type="button"
                 onClick={() => setRefreshCount((count) => count + 1)}
+                aria-label="Refresh transactions"
                 title="Refresh transactions"
               >
                 <RefreshCw size={16} aria-hidden="true" />
-                Refresh
               </button>
             </>
           ) : (
@@ -1320,6 +1346,16 @@ function HourlySalesPage() {
                 <CalendarDays size={16} aria-hidden="true" />
                 Select Date
               </button>
+              <button
+                className="hourly-sales-refresh hourly-sales-refresh-icon"
+                type="button"
+                onClick={() => setRefreshCount((count) => count + 1)}
+                disabled={reportLoading && view !== 'records'}
+                aria-label={`Refresh ${view === 'records' ? 'records' : view === 'summary' ? 'donut summary' : view === 'summary-reports' ? 'summary reports' : 'hourly details'}`}
+                title={`Refresh ${view === 'records' ? 'records' : view === 'summary' ? 'donut summary' : view === 'summary-reports' ? 'summary reports' : 'hourly details'}`}
+              >
+                <RefreshCw size={16} aria-hidden="true" />
+              </button>
             </div>
           )}
         </div>
@@ -1329,8 +1365,9 @@ function HourlySalesPage() {
         <section className="hourly-date-picker" id="hourly-sales-date-picker" aria-label="Select report dates">
           <div className="hourly-date-picker-heading">
             <div>
-              <span className="hourly-date-picker-eyebrow">REPORT PERIOD</span>
-              <h2>Select Date</h2>
+              <span className="hourly-date-picker-eyebrow">{datePickerMode === 'single' ? 'ENTRY DATE' : 'REPORT PERIOD'}</span>
+              <h2>{datePickerMode === 'single' ? 'Select an entry date' : 'Select Date'}</h2>
+              {datePickerMode === 'single' && <p>Choose one day, then click Load.</p>}
             </div>
             <div className="hourly-date-picker-actions">
               <button className="hourly-date-today" type="button" onClick={setTodaySelection}>Today</button>
@@ -1380,7 +1417,7 @@ function HourlySalesPage() {
             })}
           </div>
           <div className="hourly-date-picker-footer">
-            <span>{startDate ? (endDate ? `${startDate} – ${endDate}` : `${startDate} · Single day`) : 'Choose a date'}</span>
+            <span>{startDate ? (datePickerMode === 'single' ? displayDate(startDate) : endDate ? `${displayDate(startDate)} – ${displayDate(endDate)}` : `${displayDate(startDate)} · Single day`) : 'Choose a date'}</span>
             <button type="button" className="hourly-date-load" onClick={loadSelectedDates} disabled={!startDate || Boolean(endDate && startDate > endDate)}>
               <CalendarDays size={16} aria-hidden="true" /> Load
             </button>
@@ -1435,7 +1472,7 @@ function HourlySalesPage() {
         />
       )}
 
-      {view === 'transactions' && (
+      {!datePickerOpen && view === 'transactions' && (
         <div className="hourly-transactions-layout">
           <HourlyEntryForm
             businessDate={transactionDate}
