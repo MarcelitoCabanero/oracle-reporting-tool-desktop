@@ -1,5 +1,7 @@
 import {
   AlertCircle,
+  ArrowRightLeft,
+  Check,
 } from 'lucide-react'
 import {
   Fragment,
@@ -693,12 +695,16 @@ export function HourlyProductionSummary({ reports }: { reports: HourlyDailyRepor
                 !Number.isFinite(Number(value)) ||
                 Number(value) < 0
               }
-              aria-label="Convert Waste JPops quantity to shell equivalent"
+              aria-label={manualInputs.bufferJpopsConverted
+                ? 'Waste JPops already converted to shell equivalent'
+                : 'Convert Waste JPops quantity to shell equivalent'}
               title={manualInputs.bufferJpopsConverted
                 ? 'Already converted; edit the quantity to convert it again'
                 : 'Convert JPops to shell equivalent'}
             >
-              {manualInputs.bufferJpopsConverted ? 'Converted' : 'Convert'}
+              {manualInputs.bufferJpopsConverted
+                ? <Check size={15} aria-hidden="true" />
+                : <ArrowRightLeft size={15} aria-hidden="true" />}
             </button>
           </div>
         </div>

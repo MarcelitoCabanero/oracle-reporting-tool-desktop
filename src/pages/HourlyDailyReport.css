@@ -631,21 +631,27 @@
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 5px;
+  width: 100%;
+  gap: 3px;
 }
 
 .hourly-production-jpops-cell {
-  min-width: 150px;
+  min-width: 0;
 }
 
 .hourly-production-jpops-control .hourly-production-manual-input {
-  width: 72px;
+  flex: 1 1 auto;
+  width: 68px;
   min-width: 0;
 }
 
 .hourly-production-jpops-convert {
+  display: inline-grid;
+  flex: 0 0 24px;
+  width: 24px;
   min-height: 30px;
-  padding: 0 7px;
+  padding: 0;
+  place-items: center;
   border: 1px solid #d8cbbb;
   border-radius: 4px;
   background: #f8f6f2;
