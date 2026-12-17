@@ -16,8 +16,12 @@ export type ManualFieldKey =
 
 type ManualInputPart = 'ring' | 'shell'
 
-export type ManualSummaryInputs = Record<ManualFieldKey, Record<ManualInputPart, string>>
+export type ManualSummaryInputs = Record<ManualFieldKey, Record<ManualInputPart, string>> & {
+  bufferJpopsConverted: boolean
+}
 type StoredSummaryInputs = Awaited<ReturnType<typeof window.api.hourlySales.getSummaryInput>>
+
+export const bufferJpopsConversionFactor = (24 * 7) / 35
 
 const databaseColumnsByField: Partial<Record<ManualFieldKey, Record<ManualInputPart, string>>> = {
   promotions: { ring: 'promotions_ring', shell: 'promotions_shell' },
@@ -31,6 +35,19 @@ const databaseColumnsByField: Partial<Record<ManualFieldKey, Record<ManualInputP
   bufferJpops: { ring: 'buffer_jpops_ring', shell: 'buffer_jpops_shell' },
 }
 
+function normalizeBufferJpops(values: ManualSummaryInputs): ManualSummaryInputs {
+  const enteredValues = [values.bufferJpops.ring, values.bufferJpops.shell]
+    .filter((value) => value !== '')
+  const total = enteredValues.reduce((sum, value) => sum + Number(value), 0)
+  return {
+    ...values,
+    bufferJpops: {
+      ring: '',
+      shell: enteredValues.length > 0 ? String(total) : '',
+    },
+  }
+}
+
 export function manualInputsFromDatabase(values: StoredSummaryInputs['values']): ManualSummaryInputs {
   const result = emptyManualSummaryInputs()
   for (const [field, columns] of Object.entries(databaseColumnsByField) as [ManualFieldKey, Record<ManualInputPart, string>][]) {
@@ -38,17 +55,20 @@ export function manualInputsFromDatabase(values: StoredSummaryInputs['values']):
       result[field][part] = values[column as keyof typeof values]?.toString() ?? result[field][part]
     }
   }
-  return result
+  result.bufferJpopsConverted = values.bufferJpopsConverted
+  return normalizeBufferJpops(result)
 }
 
 export function manualInputsToDatabase(values: ManualSummaryInputs): StoredSummaryInputs['values'] {
-  const result: Record<string, number | null> = {}
+  const result: Record<string, number | boolean | null> = {}
+  const normalizedValues = normalizeBufferJpops(values)
   for (const [field, columns] of Object.entries(databaseColumnsByField) as [ManualFieldKey, Record<ManualInputPart, string>][]) {
     for (const [part, column] of Object.entries(columns) as [ManualInputPart, string][]) {
-      const entered = values[field][part]
+      const entered = normalizedValues[field][part]
       result[column] = entered === '' ? null : Number(entered)
     }
   }
+  result.bufferJpopsConverted = normalizedValues.bufferJpopsConverted
   return result as unknown as StoredSummaryInputs['values']
 }
 
@@ -76,6 +96,7 @@ export function emptyManualSummaryInputs(): ManualSummaryInputs {
     bufferWpl: { ring: '0', shell: '0' },
     bufferWs: { ring: '0', shell: '0' },
     bufferJpops: { ring: '', shell: '' },
+    bufferJpopsConverted: false,
     transferred: { ring: '', shell: '' },
   }
 }
@@ -92,10 +113,11 @@ export function readManualSummaryInputs(storageKey: string, reports: HourlyDaily
         return { values: emptyManualSummaryInputs(), error: 'Saved manual inputs are invalid and could not be loaded.' }
       }
 
+      const parsedValues = parsed as Record<string, unknown>
       const defaults = emptyManualSummaryInputs()
       const values = { ...defaults }
       for (const key of Object.keys(manualFieldLabels) as ManualFieldKey[]) {
-        const row = (parsed as Record<string, unknown>)[key]
+        const row = parsedValues[key]
         if (!row || typeof row !== 'object') continue
         const record = row as Record<string, unknown>
         values[key] = {
@@ -103,8 +125,9 @@ export function readManualSummaryInputs(storageKey: string, reports: HourlyDaily
           shell: typeof record.shell === 'string' ? record.shell : '',
         }
       }
+      values.bufferJpopsConverted = parsedValues.bufferJpopsConverted === true
 
-      return { values, error: '' }
+      return { values: normalizeBufferJpops(values), error: '' }
     }
 
     if (reports.length === 0) return { values: emptyManualSummaryInputs(), error: '' }
@@ -114,6 +137,25 @@ export function readManualSummaryInputs(storageKey: string, reports: HourlyDaily
     ))
     const values = emptyManualSummaryInputs()
     for (const key of Object.keys(manualFieldLabels) as ManualFieldKey[]) {
+      if (key === 'bufferJpops') {
+        const enteredValues = dailyInputs
+          .map(({ values: dailyValues }) => dailyValues.bufferJpops)
+          .filter(({ ring, shell }) => ring !== '' || shell !== '')
+        const convertedTotal = dailyInputs.reduce((total, { values: dailyValues }) => {
+          const entered = Number(dailyValues.bufferJpops.ring || 0) +
+            Number(dailyValues.bufferJpops.shell || 0)
+          return total + (dailyValues.bufferJpopsConverted
+            ? entered
+            : Math.round(entered * bufferJpopsConversionFactor))
+        }, 0)
+        values.bufferJpops = {
+          ring: '',
+          shell: enteredValues.length > 0 ? String(convertedTotal) : '',
+        }
+        values.bufferJpopsConverted = enteredValues.length > 0
+        continue
+      }
+
       for (const part of ['ring', 'shell'] as const) {
         const enteredValues = dailyInputs
           .map(({ values: dailyValues }) => dailyValues[key][part])
@@ -125,7 +167,7 @@ export function readManualSummaryInputs(storageKey: string, reports: HourlyDaily
       }
     }
     return {
-      values,
+      values: normalizeBufferJpops(values),
       error: dailyInputs.find(({ error }) => error)?.error ?? '',
     }
   } catch {

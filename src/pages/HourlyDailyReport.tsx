@@ -10,6 +10,7 @@ import {
 } from 'react'
 
 import {
+  bufferJpopsConversionFactor,
   manualFieldLabels,
   manualInputsFromDatabase,
   manualInputsToDatabase,
@@ -283,7 +284,10 @@ export function HourlyProductionSummary({ reports }: { reports: HourlyDailyRepor
       } else {
         const legacy = readManualSummaryInputs(storageKey, orderedReports)
         setStoredInputs(legacy)
-        const hasLegacyValues = Object.values(legacy.values).some((parts) => parts.ring !== '' || parts.shell !== '')
+        const hasLegacyValues = (Object.keys(manualFieldLabels) as ManualFieldKey[]).some((field) => {
+          const parts = legacy.values[field]
+          return parts.ring !== '' || parts.shell !== ''
+        })
         if (hasLegacyValues) {
           try {
             const error = await window.api.hourlySales.saveSummaryInput({
@@ -393,6 +397,7 @@ export function HourlyProductionSummary({ reports }: { reports: HourlyDailyRepor
     field: ManualFieldKey,
     part: 'ring' | 'shell',
     value: string,
+    bufferJpopsConverted = false,
   ) {
     const numericValue = value === '' ? null : Number(value)
     if (
@@ -409,11 +414,28 @@ export function HourlyProductionSummary({ reports }: { reports: HourlyDailyRepor
     const updated: ManualSummaryInputs = {
       ...manualInputs,
       [field]: { ...manualInputs[field], [part]: value },
+      bufferJpopsConverted: field === 'bufferJpops'
+        ? bufferJpopsConverted
+        : manualInputs.bufferJpopsConverted,
     }
     editVersion.current += 1
     setStoredInputs({ values: updated, error: '' })
     setInputsEdited(true)
     setSyncMessage('Saving Donut Summary inputs...')
+  }
+
+  function convertBufferJpops() {
+    const enteredQuantity = manualValue('bufferJpops', 'shell')
+    if (enteredQuantity === null || !Number.isFinite(enteredQuantity) || enteredQuantity < 0) {
+      return
+    }
+
+    updateManualInput(
+      'bufferJpops',
+      'shell',
+      String(Math.round(enteredQuantity * bufferJpopsConversionFactor)),
+      true,
+    )
   }
 
   function manualValue(key: ManualFieldKey, part: 'ring' | 'shell') {
@@ -430,6 +452,8 @@ export function HourlyProductionSummary({ reports }: { reports: HourlyDailyRepor
   const { summary } = report
   const batchResult = orderedReports.reduce((total, dailyReport) => total + dailyBatchOutput(dailyReport), 0)
   const posSales = report.posSales ?? []
+  const posRingSold = posSales.reduce((total, row) => total + row.ringSold, 0)
+  const posShellSold = posSales.reduce((total, row) => total + row.shellSold, 0)
   const posJclubSold = posSales.reduce((total, row) => total + row.jclubSold, 0)
   const posJpopsSold = posSales.reduce((total, row) => total + row.jpopsSold, 0)
   const quantities = (
@@ -447,9 +471,11 @@ export function HourlyProductionSummary({ reports }: { reports: HourlyDailyRepor
       : values.reduce<number>((total, value) => total + (value ?? 0), 0)
   }
 
-  const bufferJpopsRing = manualValue('bufferJpops', 'ring') ?? 0
-  const bufferJpopsShell = manualValue('bufferJpops', 'shell') ?? 0
-  const bufferRing = (sumManual(manuallyEnteredBufferKeys, 'ring') ?? 0) + bufferJpopsRing
+  const bufferJpopsValue = manualValue('bufferJpops', 'shell') ?? 0
+  const bufferJpopsShell = manualInputs.bufferJpopsConverted
+    ? bufferJpopsValue
+    : Math.round(bufferJpopsValue * bufferJpopsConversionFactor)
+  const bufferRing = sumManual(manuallyEnteredBufferKeys, 'ring') ?? 0
   const bufferShell = (sumManual(manuallyEnteredBufferKeys, 'shell') ?? 0) + bufferJpopsShell
   const bufferTotals = quantities(
     bufferRing,
@@ -481,8 +507,8 @@ export function HourlyProductionSummary({ reports }: { reports: HourlyDailyRepor
       title: 'SALES',
       lines: [
         {
-          label: 'POS donuts sold (combined)',
-          quantities: quantities(summary.sold.ring, summary.sold.shell + summary.sold.jpops, summary.sold.total),
+          label: 'POS donuts sold',
+          quantities: quantities(posRingSold, posShellSold, posRingSold + posShellSold),
         },
         {
           label: 'J.Club sold',
@@ -650,6 +676,35 @@ export function HourlyProductionSummary({ reports }: { reports: HourlyDailyRepor
       )
     }
 
+    function renderBufferJpopsInput() {
+      const value = manualInputs.bufferJpops.shell
+      return (
+        <div>
+          <div className="hourly-production-jpops-control">
+            {renderManualInput('bufferJpops', 'shell', value, 'quantity')}
+            <button
+              className="hourly-production-jpops-convert"
+              type="button"
+              onClick={convertBufferJpops}
+              disabled={
+                !databaseLoaded ||
+                manualInputs.bufferJpopsConverted ||
+                value === '' ||
+                !Number.isFinite(Number(value)) ||
+                Number(value) < 0
+              }
+              aria-label="Convert Waste JPops quantity to shell equivalent"
+              title={manualInputs.bufferJpopsConverted
+                ? 'Already converted; edit the quantity to convert it again'
+                : 'Convert JPops to shell equivalent'}
+            >
+              {manualInputs.bufferJpopsConverted ? 'Converted' : 'Convert'}
+            </button>
+          </div>
+        </div>
+      )
+    }
+
     const posSalesValue = line.posSalesKey === 'jclubSold'
       ? posJclubSold
       : line.posSalesKey === 'jpopsSold'
@@ -664,6 +719,16 @@ export function HourlyProductionSummary({ reports }: { reports: HourlyDailyRepor
             <td></td>
             <td>{quantity(posSalesValue ?? 0)}</td>
             <td>{quantity(posSalesValue ?? 0)}</td>
+          </>
+        ) : manual && line.manualKey === 'bufferJpops' ? (
+          <>
+            <td>—</td>
+            <td className="hourly-production-jpops-cell">{renderBufferJpopsInput()}</td>
+            <td>{display(manual.shell === null
+              ? null
+              : manualInputs.bufferJpopsConverted
+                ? manual.shell
+                : Math.round(manual.shell * bufferJpopsConversionFactor))}</td>
           </>
         ) : manual && line.manualKey ? (
           <>
@@ -1203,8 +1268,8 @@ function HourlyDailyReportView({ report }: HourlyDailyReportProps) {
               <td>—</td>
               <td>—</td>
               <td>—</td>
-              <td>�?"</td>
-              <td>�?"</td>
+              <td>—</td>
+              <td>—</td>
               <td>{quantity(report.retardingProduced.ring)}</td>
               <td>{quantity(report.retardingProduced.shell + report.retardingProduced.jpops)}</td>
             </tr>

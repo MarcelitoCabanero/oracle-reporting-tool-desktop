@@ -117,6 +117,7 @@ CREATE TABLE [dbo].[dts_summary_input](
 	[buffer_ws_shell] [decimal](18, 4) NULL,
 	[buffer_jpops_ring] [decimal](18, 4) NULL,
 	[buffer_jpops_shell] [decimal](18, 4) NULL,
+	[buffer_jpops_converted] [bit] NOT NULL CONSTRAINT [DF_dts_summary_input_buffer_jpops_converted] DEFAULT (0),
 	[created_at] [datetime2](7) NOT NULL,
 	[updated_at] [datetime2](7) NOT NULL,
 	[sync_id] [uniqueidentifier] NULL,
@@ -194,6 +195,14 @@ IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_jpops_ring') IS NULL
 GO
 IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_jpops_shell') IS NULL
 	ALTER TABLE [dbo].[dts_summary_input] ADD [buffer_jpops_shell] [decimal](18, 4) NULL
+GO
+IF OBJECT_ID(N'dbo.dts_summary_input', N'U') IS NOT NULL
+	AND COL_LENGTH(N'dbo.dts_summary_input', N'buffer_jpops_converted') IS NULL
+BEGIN
+	ALTER TABLE [dbo].[dts_summary_input]
+		ADD [buffer_jpops_converted] [bit] NOT NULL
+			CONSTRAINT [DF_dts_summary_input_buffer_jpops_converted] DEFAULT (0) WITH VALUES;
+END
 GO
 IF COL_LENGTH(N'dbo.dts_summary_input', N'created_at') IS NULL
 	ALTER TABLE [dbo].[dts_summary_input] ADD [created_at] [datetime2](7) NOT NULL CONSTRAINT [DF_dts_summary_input_created_at] DEFAULT (sysutcdatetime()) WITH VALUES

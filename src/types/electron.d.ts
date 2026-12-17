@@ -707,6 +707,7 @@ interface HourlySummaryInputValues {
   buffer_ws_shell: number | null
   buffer_jpops_ring: number | null
   buffer_jpops_shell: number | null
+  bufferJpopsConverted: boolean
 }
 
 interface SaveHourlySummaryInput extends HourlySummaryInputKey {

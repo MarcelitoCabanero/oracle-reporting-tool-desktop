@@ -518,6 +518,7 @@ const localSummaryInputTableSql = `
       buffer_ws_shell DECIMAL(18,4) NULL,
       buffer_jpops_ring DECIMAL(18,4) NULL,
       buffer_jpops_shell DECIMAL(18,4) NULL,
+      buffer_jpops_converted BIT NOT NULL CONSTRAINT DF_dts_summary_input_buffer_jpops_converted DEFAULT (0),
       created_at DATETIME2(7) NOT NULL CONSTRAINT DF_dts_summary_input_created_at DEFAULT (SYSUTCDATETIME()),
       updated_at DATETIME2(7) NOT NULL CONSTRAINT DF_dts_summary_input_updated_at DEFAULT (SYSUTCDATETIME()),
       sync_id UNIQUEIDENTIFIER NULL CONSTRAINT DF_dts_summary_input_sync_id DEFAULT (NEWID()),
@@ -544,6 +545,9 @@ const localSummaryInputTableSql = `
     ALTER TABLE dbo.dts_summary_input ADD buffer_ws_shell DECIMAL(18,4) NULL;
   IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_ws_total') IS NOT NULL
     ALTER TABLE dbo.dts_summary_input DROP COLUMN buffer_ws_total;
+  IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_jpops_converted') IS NULL
+    ALTER TABLE dbo.dts_summary_input ADD buffer_jpops_converted BIT NOT NULL
+      CONSTRAINT DF_dts_summary_input_buffer_jpops_converted DEFAULT (0) WITH VALUES;
   IF NOT EXISTS (
     SELECT 1 FROM sys.indexes
     WHERE object_id = OBJECT_ID(N'dbo.dts_summary_input') AND name = N'UX_dts_summary_input_period'

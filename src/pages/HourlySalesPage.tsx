@@ -7,6 +7,8 @@ import {
 import {
   BarChart3,
   CalendarDays,
+  ChevronLeft,
+  ChevronRight,
   ClipboardList,
   Clock3,
   RefreshCw,
@@ -86,6 +88,26 @@ function todayString() {
   return `${year}-${month}-${day}`
 }
 
+const hourlySalesDateRangeStorageKey = 'hourly-sales-selected-date-range'
+
+function readSavedHourlyDateRange() {
+  try {
+    const saved = window.localStorage.getItem(hourlySalesDateRangeStorageKey)
+    if (!saved) return null
+    const parsed = JSON.parse(saved) as { startDate?: unknown; endDate?: unknown }
+    if (
+      typeof parsed.startDate !== 'string' ||
+      typeof parsed.endDate !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(parsed.startDate) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(parsed.endDate) ||
+      parsed.startDate > parsed.endDate
+    ) return null
+    return { startDate: parsed.startDate, endDate: parsed.endDate }
+  } catch {
+    return null
+  }
+}
+
 function getDatesInRange(startDate: string, endDate: string): string[] {
   const dates: string[] = []
   const current = new Date(`${startDate}T00:00:00.000Z`)
@@ -97,6 +119,35 @@ function getDatesInRange(startDate: string, endDate: string): string[] {
   }
 
   return dates
+}
+
+function dateKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+function monthLabel(date: Date) {
+  return date.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+}
+
+function displayDate(dateValue: string) {
+  const [year, month, day] = dateValue.split('-').map(Number)
+  const date = new Date(year, month - 1, day)
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    ...(year === new Date().getFullYear() ? {} : { year: 'numeric' }),
+  })
+}
+
+function calendarDays(month: Date) {
+  const first = new Date(month.getFullYear(), month.getMonth(), 1)
+  const start = new Date(first)
+  start.setDate(1 - first.getDay())
+  return Array.from({ length: 42 }, (_, index) => {
+    const day = new Date(start)
+    day.setDate(start.getDate() + index)
+    return day
+  })
 }
 
 function createDraft(): EntryDraft {
@@ -1015,19 +1066,27 @@ function HourlySalesPage() {
   const [selectedRecord, setSelectedRecord] = useState<HourlyRecordData | null>(null)
   const [startDate, setStartDate] = useState(todayString)
   const [endDate, setEndDate] = useState(todayString)
+  const [loadedStartDate, setLoadedStartDate] = useState(() => readSavedHourlyDateRange()?.startDate ?? '')
+  const [loadedEndDate, setLoadedEndDate] = useState(() => readSavedHourlyDateRange()?.endDate ?? '')
+  const [datePickerOpen, setDatePickerOpen] = useState(false)
+  const [calendarMonth, setCalendarMonth] = useState(() => {
+    const today = new Date()
+    return new Date(today.getFullYear(), today.getMonth(), 1)
+  })
+  const [rangeAnchor, setRangeAnchor] = useState<string | null>(null)
   const [transactionDate, setTransactionDate] = useState(todayString)
   const [reports, setReports] = useState<HourlyDailyReportData[]>([])
   const [reportLoading, setReportLoading] = useState(false)
   const [reportLoadError, setReportLoadError] = useState('')
   const [refreshCount, setRefreshCount] = useState(0)
   const locationName = user?.locationName
-  const reportEndDate = endDate
-  const invalidDateRange = !startDate || !reportEndDate || startDate > reportEndDate
+  const reportEndDate = loadedEndDate
+  const invalidDateRange = !loadedStartDate || !reportEndDate || loadedStartDate > reportEndDate
   const reportError = !locationName
     ? 'Your account does not have a location assigned.'
-    : !startDate || !reportEndDate
-      ? 'Choose a report date.'
-      : startDate > reportEndDate
+    : !loadedStartDate || !reportEndDate
+      ? ''
+      : loadedStartDate > reportEndDate
       ? 'The start date must be on or before the end date.'
       : reportLoadError
   const reportIsLoading = Boolean(
@@ -1037,15 +1096,26 @@ function HourlySalesPage() {
     reportLoading,
   )
   useEffect(() => {
+    if (!loadedStartDate || !loadedEndDate) return
+    try {
+      window.localStorage.setItem(
+        hourlySalesDateRangeStorageKey,
+        JSON.stringify({ startDate: loadedStartDate, endDate: loadedEndDate }),
+      )
+    } catch {
+      // Keep the current selection for this session if local storage is unavailable.
+    }
+  }, [loadedEndDate, loadedStartDate])
+  useEffect(() => {
     let active = true
 
     if (
       view === 'transactions' ||
       view === 'records' ||
       !locationName ||
-      !startDate ||
+      !loadedStartDate ||
       !reportEndDate ||
-      startDate > reportEndDate
+      loadedStartDate > reportEndDate
     ) {
       return () => {
         active = false
@@ -1060,7 +1130,7 @@ function HourlySalesPage() {
       setReports([])
 
       try {
-        const dates = getDatesInRange(startDate, reportEndDate)
+        const dates = getDatesInRange(loadedStartDate, reportEndDate)
         const batchSize = 7
 
         for (let index = 0; index < dates.length; index += batchSize) {
@@ -1091,7 +1161,7 @@ function HourlySalesPage() {
     return () => {
       active = false
     }
-  }, [locationName, refreshCount, reportEndDate, startDate, view])
+  }, [locationName, refreshCount, reportEndDate, loadedStartDate, view])
 
   function handleEntrySaved() {
     setRefreshCount((count) => count + 1)
@@ -1105,6 +1175,48 @@ function HourlySalesPage() {
   function selectTransactionRecord(record: HourlyRecordData) {
     setEntryKind(record.kind)
     setSelectedRecord({ ...record })
+  }
+
+  function openDatePicker() {
+    if (loadedStartDate && loadedEndDate) {
+      setStartDate(loadedStartDate)
+      setEndDate(loadedEndDate)
+    }
+    const start = new Date(`${loadedStartDate || todayString()}T00:00:00`)
+    setCalendarMonth(new Date(start.getFullYear(), start.getMonth(), 1))
+    setRangeAnchor(null)
+    setDatePickerOpen(true)
+  }
+
+  function chooseCalendarDate(date: Date) {
+    const key = dateKey(date)
+    if (!rangeAnchor) {
+      setStartDate(key)
+      setEndDate('')
+      setRangeAnchor(key)
+      return
+    }
+    setStartDate(key < rangeAnchor ? key : rangeAnchor)
+    setEndDate(key < rangeAnchor ? rangeAnchor : key)
+    setRangeAnchor(null)
+  }
+
+  function loadSelectedDates() {
+    const end = endDate || startDate
+    if (!startDate || !end || startDate > end) return
+    setLoadedStartDate(startDate)
+    setLoadedEndDate(end)
+    setDatePickerOpen(false)
+    setRefreshCount((count) => count + 1)
+  }
+
+  function setTodaySelection() {
+    const today = todayString()
+    setStartDate(today)
+    setEndDate(today)
+    setRangeAnchor(null)
+    const now = new Date()
+    setCalendarMonth(new Date(now.getFullYear(), now.getMonth(), 1))
   }
 
   return (
@@ -1193,47 +1305,98 @@ function HourlySalesPage() {
               </button>
             </>
           ) : (
-            <>
-              <div className="hourly-sales-date">
-                <CalendarDays size={15} aria-hidden="true" />
-                <label htmlFor="hourly-start-date">From</label>
-                <input
-                  id="hourly-start-date"
-                  aria-label="Report start date"
-                  type="date"
-                  value={startDate}
-                  onChange={(event) => setStartDate(event.target.value)}
-                  required
-                />
-              </div>
-              <div className="hourly-sales-date">
-                <CalendarDays size={15} aria-hidden="true" />
-                <label htmlFor="hourly-end-date">To</label>
-                <input
-                  id="hourly-end-date"
-                  aria-label="Report end date"
-                  type="date"
-                  value={endDate}
-                  onChange={(event) => setEndDate(event.target.value)}
-                  required
-                />
+            <div className="hourly-sales-date-actions">
+              <div className="hourly-sales-selected-date">
+                <CalendarDays size={16} aria-hidden="true" />
+                <span>{loadedStartDate ? (loadedStartDate === loadedEndDate ? displayDate(loadedStartDate) : `${displayDate(loadedStartDate)} – ${displayDate(loadedEndDate)}`) : 'No date loaded'}</span>
               </div>
               <button
-                className="hourly-sales-refresh"
+                className="hourly-sales-select-date"
                 type="button"
-                onClick={() => setRefreshCount((count) => count + 1)}
-                disabled={reportLoading && (view === 'daily' || view === 'summary' || view === 'summary-reports')}
-                title={view === 'records' ? 'Refresh records' : 'Refresh report'}
+                onClick={openDatePicker}
+                aria-expanded={datePickerOpen}
+                aria-controls="hourly-sales-date-picker"
               >
-                <RefreshCw size={16} aria-hidden="true" />
-                Refresh
+                <CalendarDays size={16} aria-hidden="true" />
+                Select Date
               </button>
-            </>
+            </div>
           )}
         </div>
       </div>
 
-      {(view === 'daily' || view === 'summary' || view === 'summary-reports') && (
+      {datePickerOpen && (
+        <section className="hourly-date-picker" id="hourly-sales-date-picker" aria-label="Select report dates">
+          <div className="hourly-date-picker-heading">
+            <div>
+              <span className="hourly-date-picker-eyebrow">REPORT PERIOD</span>
+              <h2>Select Date</h2>
+            </div>
+            <div className="hourly-date-picker-actions">
+              <button className="hourly-date-today" type="button" onClick={setTodaySelection}>Today</button>
+              <button className="hourly-date-cancel" type="button" onClick={() => setDatePickerOpen(false)}>Cancel</button>
+            </div>
+          </div>
+          <div className="hourly-date-picker-months">
+            {[0].map((offset) => {
+              const month = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + offset, 1)
+              const today = todayString()
+              return (
+                <div className="hourly-date-picker-month" key={month.toISOString()}>
+                  <div className="hourly-date-month-heading">
+                    {offset === 0 ? (
+                      <button type="button" aria-label="Previous month" onClick={() => setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1))}>
+                        <ChevronLeft size={18} aria-hidden="true" />
+                      </button>
+                    ) : <span />}
+                    <strong>{monthLabel(month)}</strong>
+                    {offset === 0 ? (
+                      <button type="button" aria-label="Next month" onClick={() => setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1))}>
+                        <ChevronRight size={18} aria-hidden="true" />
+                      </button>
+                    ) : <span />}
+                  </div>
+                  <div className="hourly-date-grid hourly-date-weekdays" aria-hidden="true">
+                    {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((day) => <span key={day}>{day}</span>)}
+                  </div>
+                  <div className="hourly-date-grid">
+                    {calendarDays(month).map((day) => {
+                      const key = dateKey(day)
+                      const selected = key === startDate || key === endDate
+                      const inRange = Boolean(startDate && endDate && key > startDate && key < endDate)
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          className={`hourly-date-day${day.getMonth() !== month.getMonth() ? ' outside' : ''}${selected ? ' selected' : ''}${inRange ? ' in-range' : ''}${key === today ? ' today' : ''}`}
+                          aria-pressed={selected}
+                          onClick={() => chooseCalendarDate(day)}
+                        >{day.getDate()}</button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+          <div className="hourly-date-picker-footer">
+            <span>{startDate ? (endDate ? `${startDate} – ${endDate}` : `${startDate} · Single day`) : 'Choose a date'}</span>
+            <button type="button" className="hourly-date-load" onClick={loadSelectedDates} disabled={!startDate || Boolean(endDate && startDate > endDate)}>
+              <CalendarDays size={16} aria-hidden="true" /> Load
+            </button>
+          </div>
+        </section>
+      )}
+
+      {!datePickerOpen && !loadedStartDate && view !== 'transactions' && (
+        <div className="hourly-sales-date-prompt">
+          <CalendarDays size={22} aria-hidden="true" />
+          <strong>Select a date to load hourly sales</strong>
+          <span>Choose one day or a date range, then click Load.</span>
+        </div>
+      )}
+
+      {!datePickerOpen && loadedStartDate && (view === 'daily' || view === 'summary' || view === 'summary-reports') && (
         <>
           {reportIsLoading && (
             <HourlySalesLoading
@@ -1245,7 +1408,6 @@ function HourlySalesPage() {
           {reportError && <div className="hourly-sales-message error" role="alert">{reportError}</div>}
           {!reportIsLoading && !reportError && view === 'daily' && reports.map((report) => (
             <section className="hourly-sales-day-report" key={report.businessDate}>
-              <h2>{report.businessDate}</h2>
               <HourlyDailyReport report={report} />
             </section>
           ))}
@@ -1264,10 +1426,10 @@ function HourlySalesPage() {
         </>
       )}
 
-      {view === 'records' && (
+      {!datePickerOpen && loadedStartDate && view === 'records' && (
         <HourlyRecords
-          startDate={startDate}
-          endDate={endDate}
+          startDate={loadedStartDate}
+          endDate={loadedEndDate}
           locationName={locationName}
           refreshCount={refreshCount}
         />

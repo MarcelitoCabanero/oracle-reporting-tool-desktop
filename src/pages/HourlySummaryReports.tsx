@@ -8,12 +8,14 @@ import {
 } from 'lucide-react'
 
 import {
+  bufferJpopsConversionFactor,
   manualFieldLabels,
   manualInputsFromDatabase,
   manualInputsToDatabase,
   readManualSummaryInputs,
 } from './hourlySummaryInputs'
 import type {
+  ManualFieldKey,
   ManualSummaryInputs,
 } from './hourlySummaryInputs'
 
@@ -29,8 +31,6 @@ interface ProductAmounts {
   ring: number
   shell: number
 }
-
-const bufferJpopsConversionFactor = (24 * 7) / 35
 
 interface WasteLine {
   label: string
@@ -101,7 +101,7 @@ function savedManualInputs(report: HourlyDailyReportData) {
 
 function sumManual(
   manual: ManualSummaryInputs,
-  keys: (keyof typeof manual)[],
+  keys: ManualFieldKey[],
 ) {
   return keys.reduce((sum, key) => {
     const ring = Number(manual[key].ring || 0)
@@ -215,7 +215,7 @@ function MssdReport({
 
 function manualAmount(
   manual: ManualSummaryInputs,
-  key: keyof typeof manual,
+  key: ManualFieldKey,
 ) {
   return amounts(Number(manual[key].ring || 0), Number(manual[key].shell || 0))
 }
@@ -253,6 +253,10 @@ function wasteLines(report: HourlyDailyReportData): WasteLine[] {
 
 function bufferLines(report: HourlyDailyReportData): WasteLine[] {
   const manual = savedManualInputs(report).values
+  const jpopsValue = sumManual(manual, ['bufferJpops'])
+  const jpopsShellEquivalent = manual.bufferJpopsConverted
+    ? jpopsValue
+    : Math.round(jpopsValue * bufferJpopsConversionFactor)
 
   return [
     {
@@ -278,7 +282,7 @@ function bufferLines(report: HourlyDailyReportData): WasteLine[] {
     },
     {
       label: 'Waste JPops',
-      amounts: amounts(0, sumManual(manual, ['bufferJpops']) * bufferJpopsConversionFactor),
+      amounts: amounts(0, jpopsShellEquivalent),
     },
   ]
 }
@@ -390,7 +394,7 @@ function MswdReport({
         })))}
       </table>
       <p className="hourly-summary-note">
-        Waste dough uses grams ÷ 35; Waste JPops uses quantity × 24 × 7 ÷ 35. Daily manual values are read from the saved Donut summary for each date.
+        Waste dough uses grams ÷ 35. Convert changes Waste JPops to a rounded Shell equivalent; existing raw values are converted automatically. Daily manual values are read from the saved Donut summary for each date.
       </p>
     </div>
   )
@@ -407,8 +411,11 @@ function allocationRows(reports: HourlyDailyReportData[]): AllocationRow[] {
     const waste = report.summary.totalWaste.total +
       doughGrams / 35 +
       sumManual(manual, ['wasteFrozenDough'])
-    const buffer = report.summary.totalWaste.total +
-      sumManual(manual, ['bufferJpops']) * bufferJpopsConversionFactor
+    const jpopsValue = sumManual(manual, ['bufferJpops'])
+    const jpopsShellEquivalent = manual.bufferJpopsConverted
+      ? jpopsValue
+      : Math.round(jpopsValue * bufferJpopsConversionFactor)
+    const buffer = report.summary.totalWaste.total + jpopsShellEquivalent
     const transferred = report.summary.transferred.total
     const variance = produced - sold - foc - waste - buffer - transferred
     const excessWaste = waste - produced * 0.01
@@ -547,7 +554,7 @@ function MpparReport({
         </tbody>
       </table>
       <p className="hourly-summary-note">
-        Percentages use the workbook formula allocation ÷ produced. Variance is produced − sold − FOC − waste − buffer − transferred. Tolerable waste is 1% of produced; excess waste is actual waste − tolerable waste, multiplied by ₱27 per piece. Manual FOC, waste, and buffer values use saved per-date Donut summary inputs; transfers come from the Transactions tab. {manualFieldLabels.wasteDoughGrams} uses grams ÷ 35; manual Waste JPops uses quantity × 24 × 7 ÷ 35.
+        Percentages use the workbook formula allocation ÷ produced. Variance is produced − sold − FOC − waste − buffer − transferred. Tolerable waste is 1% of produced; excess waste is actual waste − tolerable waste, multiplied by ₱27 per piece. Manual FOC, waste, and buffer values use saved per-date Donut summary inputs; transfers come from the Transactions tab. {manualFieldLabels.wasteDoughGrams} uses grams ÷ 35; Convert changes Waste JPops to a rounded Shell equivalent, and existing raw values are converted automatically.
       </p>
     </div>
   )
@@ -575,7 +582,11 @@ export default function HourlySummaryReports({ reports }: { reports: HourlyDaily
       }
 
       const legacy = readManualSummaryInputs(storageKey)
-      if (Object.values(legacy.values).some((parts) => parts.ring !== '' || parts.shell !== '')) {
+      const hasLegacyValues = (Object.keys(manualFieldLabels) as ManualFieldKey[]).some((field) => {
+        const parts = legacy.values[field]
+        return parts.ring !== '' || parts.shell !== ''
+      })
+      if (hasLegacyValues) {
         const error = await window.api.hourlySales.saveSummaryInput({
           dateFrom: report.businessDate,
           dateTo: report.businessDate,

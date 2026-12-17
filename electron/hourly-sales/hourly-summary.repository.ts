@@ -18,7 +18,9 @@ export const hourlySummaryInputColumns = [
 ] as const
 
 export type HourlySummaryInputColumn = typeof hourlySummaryInputColumns[number]
-export type HourlySummaryInputValues = Record<HourlySummaryInputColumn, number | null>
+export type HourlySummaryInputValues = Record<HourlySummaryInputColumn, number | null> & {
+  bufferJpopsConverted: boolean
+}
 
 export interface HourlySummaryInputKey {
   dateFrom: string
@@ -30,9 +32,10 @@ export interface SaveHourlySummaryInput extends HourlySummaryInputKey {
   values: HourlySummaryInputValues
 }
 
-const emptyValues = (): HourlySummaryInputValues => Object.fromEntries(
-  hourlySummaryInputColumns.map((column) => [column, null]),
-) as HourlySummaryInputValues
+const emptyValues = (): HourlySummaryInputValues => ({
+  ...Object.fromEntries(hourlySummaryInputColumns.map((column) => [column, null])),
+  bufferJpopsConverted: false,
+}) as HourlySummaryInputValues
 
 let hourlyReadyTarget: string | null = null
 let syncing: Promise<number> | null = null
@@ -63,6 +66,7 @@ const summarySchema = `
       buffer_ws_shell DECIMAL(18,4) NULL,
       buffer_jpops_ring DECIMAL(18,4) NULL,
       buffer_jpops_shell DECIMAL(18,4) NULL,
+      buffer_jpops_converted BIT NOT NULL CONSTRAINT DF_dts_summary_input_buffer_jpops_converted DEFAULT (0),
       created_at DATETIME2(7) NOT NULL CONSTRAINT DF_dts_summary_input_created_at DEFAULT (SYSUTCDATETIME()),
       updated_at DATETIME2(7) NOT NULL CONSTRAINT DF_dts_summary_input_updated_at DEFAULT (SYSUTCDATETIME()),
       sync_id UNIQUEIDENTIFIER NULL CONSTRAINT DF_dts_summary_input_sync_id DEFAULT (NEWID()),
@@ -89,6 +93,9 @@ const summarySchema = `
     ALTER TABLE dbo.dts_summary_input ADD buffer_ws_shell DECIMAL(18,4) NULL;
   IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_ws_total') IS NOT NULL
     ALTER TABLE dbo.dts_summary_input DROP COLUMN buffer_ws_total;
+  IF COL_LENGTH(N'dbo.dts_summary_input', N'buffer_jpops_converted') IS NULL
+    ALTER TABLE dbo.dts_summary_input ADD buffer_jpops_converted BIT NOT NULL
+      CONSTRAINT DF_dts_summary_input_buffer_jpops_converted DEFAULT (0) WITH VALUES;
   IF COL_LENGTH(N'dbo.dts_summary_input', N'sync_id') IS NULL
     ALTER TABLE dbo.dts_summary_input ADD sync_id UNIQUEIDENTIFIER NULL;
   IF COL_LENGTH(N'dbo.dts_summary_input', N'headq_synced_at') IS NULL
@@ -130,6 +137,7 @@ export async function loadHourlySummaryInput(input: HourlySummaryInputKey): Prom
     const row = exact.recordset[0]
     const values = emptyValues()
     for (const column of hourlySummaryInputColumns) values[column] = row[column] == null ? null : Number(row[column])
+    values.bufferJpopsConverted = row.buffer_jpops_converted === true || row.buffer_jpops_converted === 1
     return { found: true, values }
   }
 
@@ -139,13 +147,38 @@ export async function loadHourlySummaryInput(input: HourlySummaryInputKey): Prom
     .input('locationName', sql.VarChar(50), input.locationName)
     .input('dateFrom', sql.Date, input.dateFrom)
     .input('dateTo', sql.Date, input.dateTo)
-    .query(`SELECT ${hourlySummaryInputColumns.map((column) => `SUM(${column}) AS ${column}`).join(', ')}
+    .query(`SELECT *
       FROM dbo.dts_summary_input WHERE locationname=@locationName
       AND date_from=date_to AND date_from >= @dateFrom AND date_to <= @dateTo`)
   const values = emptyValues()
-  const row = daily.recordset[0]
-  for (const column of hourlySummaryInputColumns) values[column] = row?.[column] == null ? null : Number(row[column])
-  return { found: daily.recordset.some((candidate) => hourlySummaryInputColumns.some((column) => candidate[column] != null)), values }
+  const additiveColumns = hourlySummaryInputColumns.filter(
+    (column) => column !== 'buffer_jpops_ring' && column !== 'buffer_jpops_shell',
+  )
+  for (const column of additiveColumns) {
+    const enteredValues = daily.recordset
+      .map((row) => row[column])
+      .filter((value) => value != null)
+      .map(Number)
+    values[column] = enteredValues.length > 0
+      ? enteredValues.reduce((total, value) => total + value, 0)
+      : null
+  }
+  const jpopsRows = daily.recordset.filter(
+    (row) => row.buffer_jpops_ring != null || row.buffer_jpops_shell != null,
+  )
+  const jpopsTotal = jpopsRows.reduce((total, row) => {
+    const entered = Number(row.buffer_jpops_ring ?? 0) + Number(row.buffer_jpops_shell ?? 0)
+    const converted = row.buffer_jpops_converted === true || row.buffer_jpops_converted === 1
+    return total + (converted ? entered : Math.round(entered * (24 * 7) / 35))
+  }, 0)
+  values.buffer_jpops_shell = jpopsRows.length > 0 ? jpopsTotal : null
+  values.bufferJpopsConverted = jpopsRows.length > 0
+  return {
+    found: daily.recordset.some((row) =>
+      hourlySummaryInputColumns.some((column) => row[column] != null),
+    ),
+    values,
+  }
 }
 
 export async function saveHourlySummaryInput(input: SaveHourlySummaryInput): Promise<string | null> {
@@ -155,18 +188,20 @@ export async function saveHourlySummaryInput(input: SaveHourlySummaryInput): Pro
     .input('locationName', sql.VarChar(50), input.locationName)
     .input('dateFrom', sql.Date, input.dateFrom)
     .input('dateTo', sql.Date, input.dateTo)
+    .input('bufferJpopsConverted', sql.Bit, input.values.bufferJpopsConverted)
   for (const column of hourlySummaryInputColumns) request.input(column, sql.Decimal(18, 4), input.values[column])
   const columns = hourlySummaryInputColumns.join(', ')
   const parameters = hourlySummaryInputColumns.map((column) => `@${column}`).join(', ')
   const assignments = hourlySummaryInputColumns.map((column) => `${column}=@${column}`).join(', ')
   const result = await request.query(`
     UPDATE dbo.dts_summary_input WITH (UPDLOCK, SERIALIZABLE)
-    SET ${assignments}, updated_at=SYSUTCDATETIME(), sync_id=COALESCE(sync_id, NEWID()),
+    SET ${assignments}, buffer_jpops_converted=@bufferJpopsConverted,
+        updated_at=SYSUTCDATETIME(), sync_id=COALESCE(sync_id, NEWID()),
         headq_synced_at=NULL, headq_sync_error=NULL
     WHERE locationname=@locationName AND date_from=@dateFrom AND date_to=@dateTo;
     IF @@ROWCOUNT=0
-      INSERT INTO dbo.dts_summary_input(locationname,date_from,date_to,${columns},sync_id,headq_synced_at,headq_sync_error)
-      VALUES(@locationName,@dateFrom,@dateTo,${parameters},NEWID(),NULL,NULL);
+      INSERT INTO dbo.dts_summary_input(locationname,date_from,date_to,${columns},buffer_jpops_converted,sync_id,headq_synced_at,headq_sync_error)
+      VALUES(@locationName,@dateFrom,@dateTo,${parameters},@bufferJpopsConverted,NEWID(),NULL,NULL);
     SELECT CONVERT(VARCHAR(36),sync_id) AS syncId FROM dbo.dts_summary_input
     WHERE locationname=@locationName AND date_from=@dateFrom AND date_to=@dateTo;
   `)
@@ -215,6 +250,7 @@ async function syncPendingSummaryInputsOnce(syncIds?: string[]): Promise<number>
         .input('locationName', sql.VarChar(50), row.locationname)
         .input('dateFrom', sql.Date, row.date_from)
         .input('dateTo', sql.Date, row.date_to)
+        .input('bufferJpopsConverted', sql.Bit, row.buffer_jpops_converted)
       for (const column of hourlySummaryInputColumns) targetRequest.input(column, sql.Decimal(18, 4), row[column])
       const columns = hourlySummaryInputColumns.join(', ')
       const parameters = hourlySummaryInputColumns.map((column) => `@${column}`).join(', ')
@@ -238,7 +274,8 @@ async function syncPendingSummaryInputsOnce(syncIds?: string[]): Promise<number>
           )
             SET @effectiveSyncId=NEWID();
           UPDATE dbo.dts_summary_input SET
-            ${assignments},sync_id=@effectiveSyncId,updated_at=SYSUTCDATETIME(),
+            ${assignments},buffer_jpops_converted=@bufferJpopsConverted,
+            sync_id=@effectiveSyncId,updated_at=SYSUTCDATETIME(),
             headq_synced_at=DATEADD(HOUR,8,SYSUTCDATETIME()),headq_sync_error=NULL
           WHERE locationname=@locationName AND date_from=@dateFrom AND date_to=@dateTo;
         END
@@ -246,8 +283,8 @@ async function syncPendingSummaryInputsOnce(syncIds?: string[]): Promise<number>
         BEGIN
           WHILE EXISTS (SELECT 1 FROM dbo.dts_summary_input WITH (UPDLOCK,HOLDLOCK) WHERE sync_id=@effectiveSyncId)
             SET @effectiveSyncId=NEWID();
-          INSERT INTO dbo.dts_summary_input(locationname,date_from,date_to,${columns},sync_id,headq_synced_at,headq_sync_error)
-          VALUES(@locationName,@dateFrom,@dateTo,${parameters},@effectiveSyncId,DATEADD(HOUR,8,SYSUTCDATETIME()),NULL);
+          INSERT INTO dbo.dts_summary_input(locationname,date_from,date_to,${columns},buffer_jpops_converted,sync_id,headq_synced_at,headq_sync_error)
+          VALUES(@locationName,@dateFrom,@dateTo,${parameters},@bufferJpopsConverted,@effectiveSyncId,DATEADD(HOUR,8,SYSUTCDATETIME()),NULL);
         END
         SELECT CONVERT(VARCHAR(36),@effectiveSyncId) AS effectiveSyncId;
       `)

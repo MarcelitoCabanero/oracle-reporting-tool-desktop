@@ -185,86 +185,95 @@ try {
         throw "Uncommitted changes detected. Commit your changes before releasing."
     }
 
-    # 6. FETCH REMOTE BRANCH AND TAGS
+    if ($env:GITHUB_ACTIONS -eq "true") {
+        if ($env:GITHUB_REF -ne "refs/tags/$Tag") {
+            throw "GitHub Actions is running for '$env:GITHUB_REF', but package.json requires the release tag '$Tag'."
+        }
 
-    Invoke-CommandChecked "git" @(
-        "fetch",
-        "origin",
-        "--tags"
-    )
+        $HeadCommit = (git rev-parse "HEAD" | Out-String).Trim()
+        if ($LASTEXITCODE -ne 0) {
+            throw "Unable to resolve HEAD commit."
+        }
 
-    # 7. PUSH MAIN BRANCH
+        if ($HeadCommit -ne $env:GITHUB_SHA) {
+            throw "The checked-out commit does not match the GitHub Actions event commit."
+        }
 
-    Invoke-CommandChecked "git" @(
-        "push",
-        "origin",
-        $Branch
-    )
-
-    # 8. CREATE OR VALIDATE VERSION TAG
-
-    Write-Host "`nChecking Git tag $Tag..." -ForegroundColor Yellow
-
-    $ExistingTag = git tag -l $Tag
-
-    if ($LASTEXITCODE -ne 0) {
-        throw "Unable to check local Git tags."
-    }
-
-    if (-not $ExistingTag) {
-
-        Write-Host "Creating new Git tag: $Tag" -ForegroundColor Yellow
-
-        Invoke-CommandChecked "git" @(
-            "tag",
-            "-a",
-            $Tag,
-            "-m",
-            "Release $Tag"
-        )
+        Write-Host "Using the checked-out GitHub release tag $Tag." -ForegroundColor Green
     }
     else {
-        Write-Host "Local tag already exists." -ForegroundColor Green
-    }
+        # 6. FETCH REMOTE BRANCH AND TAGS
 
-    # Verify that the tag points to the current commit.
+        Invoke-CommandChecked "git" @(
+            "fetch",
+            "origin",
+            "--tags"
+        )
 
-    $TagCommit = (git rev-parse "$Tag^{commit}" | Out-String).Trim()
-
-    if ($LASTEXITCODE -ne 0) {
-        throw "Unable to resolve tag $Tag."
-    }
-
-    $HeadCommit = (git rev-parse "HEAD" | Out-String).Trim()
-
-    if ($LASTEXITCODE -ne 0) {
-        throw "Unable to resolve HEAD commit."
-    }
-
-    if ($TagCommit -ne $HeadCommit) {
-        throw "Tag $Tag points to a different commit. Bump the package version before releasing new code."
-    }
-
-    # Check whether remote tag exists.
-
-    $RemoteTag = git ls-remote --tags origin "refs/tags/$Tag"
-
-    if ($LASTEXITCODE -ne 0) {
-        throw "Unable to check remote Git tag."
-    }
-
-    if (-not $RemoteTag) {
-
-        Write-Host "Pushing tag $Tag to GitHub..." -ForegroundColor Yellow
+        # 7. PUSH MAIN BRANCH
 
         Invoke-CommandChecked "git" @(
             "push",
             "origin",
-            $Tag
+            $Branch
         )
-    }
-    else {
-        Write-Host "Remote tag $Tag already exists." -ForegroundColor Green
+
+        # 8. CREATE OR VALIDATE VERSION TAG
+
+        Write-Host "`nChecking Git tag $Tag..." -ForegroundColor Yellow
+
+        $ExistingTag = git tag -l $Tag
+
+        if ($LASTEXITCODE -ne 0) {
+            throw "Unable to check local Git tags."
+        }
+
+        if (-not $ExistingTag) {
+            Write-Host "Creating new Git tag: $Tag" -ForegroundColor Yellow
+
+            Invoke-CommandChecked "git" @(
+                "tag",
+                "-a",
+                $Tag,
+                "-m",
+                "Release $Tag"
+            )
+        }
+        else {
+            Write-Host "Local tag already exists." -ForegroundColor Green
+        }
+
+        $TagCommit = (git rev-parse "$Tag^{commit}" | Out-String).Trim()
+        if ($LASTEXITCODE -ne 0) {
+            throw "Unable to resolve tag $Tag."
+        }
+
+        $HeadCommit = (git rev-parse "HEAD" | Out-String).Trim()
+        if ($LASTEXITCODE -ne 0) {
+            throw "Unable to resolve HEAD commit."
+        }
+
+        if ($TagCommit -ne $HeadCommit) {
+            throw "Tag $Tag points to a different commit. Bump the package version before releasing new code."
+        }
+
+        $RemoteTag = git ls-remote --tags origin "refs/tags/$Tag"
+        if ($LASTEXITCODE -ne 0) {
+            throw "Unable to check remote Git tag."
+        }
+
+        if (-not $RemoteTag) {
+            Write-Host "Pushing tag $Tag to GitHub..." -ForegroundColor Yellow
+
+            Invoke-CommandChecked "git" @(
+                "push",
+                "origin",
+                $Tag
+            )
+        }
+        else {
+            Write-Host "Remote tag $Tag already exists." -ForegroundColor Green
+        }
     }
 
     # 9. BUILD APPLICATION
