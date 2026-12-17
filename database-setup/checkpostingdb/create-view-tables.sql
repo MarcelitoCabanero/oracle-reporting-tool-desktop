@@ -98,43 +98,44 @@ IF OBJECT_ID(N'[dbo].[v_salesdetails]', N'V') IS NOT NULL
 GO
 CREATE VIEW [dbo].[v_salesdetails]
 AS
-WITH DiscountFlags AS (SELECT        cd.CheckID, MAX(CASE WHEN d .itemnumber = 13 AND d .Transtype = 'Discount' THEN 1 ELSE 0 END) AS hasLessemp, MAX(CASE WHEN d .itemnumber IN (20, 8) AND
-                                                                               d .Transtype = 'Discount' THEN 1 ELSE 0 END) AS hasNationalAth, MAX(CASE WHEN d .itemnumber IN (107) AND d .Transtype = 'Discount' THEN 1 ELSE 0 END) AS hasSoloparent10,
-                                                                               MAX(CASE WHEN d .itemnumber IN (30) AND d .Transtype = 'Discount' THEN 1 ELSE 0 END) AS hasSoloparent20, MAX(CASE WHEN d .itemnumber IN (31) AND
-                                                                               d .Transtype = 'Discount' THEN 1 ELSE 0 END) AS hasSoloparentmax, MAX(CASE WHEN d .itemnumber IN (33) AND d .Transtype = 'Discount' THEN 1 ELSE 0 END) AS hasSoloparent5percent,
-                                                                               MAX(CASE WHEN d .itemnumber IN (7, 34) AND d .Transtype = 'Discount' THEN 1 ELSE 0 END) AS hasmedalvalor, MAX(CASE WHEN d .itemnumber IN (17) AND
-                                                                               d .Transtype = 'Discount' THEN 1 ELSE 0 END) AS hasflashdeal20, MAX(CASE WHEN d .itemnumber IN (18) AND d .Transtype = 'Discount' THEN 1 ELSE 0 END) AS hasflashdealmax,
-                                                                               MAX(CASE WHEN d .itemnumber IN (24) AND d .Transtype = 'Discount' THEN 1 ELSE 0 END) AS hasDisc5, MAX(CASE WHEN d .itemnumber IN (106) AND d .Transtype = 'Discount' THEN 1 ELSE 0 END)
+WITH DiscountFlags AS (SELECT        cd.CheckID, MAX(CASE WHEN d .itemnumber = 13 AND d .Transtype = 'Discount' THEN 1 ELSE 0 END) AS hasLessemp, MAX(CASE WHEN d .itemnumber IN (20, 8) AND 
+                                                                               d .Transtype = 'Discount' THEN 1 ELSE 0 END) AS hasNationalAth, MAX(CASE WHEN d .itemnumber IN (107) AND d .Transtype = 'Discount' THEN 1 ELSE 0 END) AS hasSoloparent10, 
+                                                                               MAX(CASE WHEN d .itemnumber IN (30) AND d .Transtype = 'Discount' THEN 1 ELSE 0 END) AS hasSoloparent20, MAX(CASE WHEN d .itemnumber IN (31) AND 
+                                                                               d .Transtype = 'Discount' THEN 1 ELSE 0 END) AS hasSoloparentmax, MAX(CASE WHEN d .itemnumber IN (33) AND d .Transtype = 'Discount' THEN 1 ELSE 0 END) AS hasSoloparent5percent, 
+                                                                               MAX(CASE WHEN d .itemnumber IN (7, 34) AND d .Transtype = 'Discount' THEN 1 ELSE 0 END) AS hasmedalvalor, MAX(CASE WHEN d .itemnumber IN (17) AND 
+                                                                               d .Transtype = 'Discount' THEN 1 ELSE 0 END) AS hasflashdeal20, MAX(CASE WHEN d .itemnumber IN (18) AND d .Transtype = 'Discount' THEN 1 ELSE 0 END) AS hasflashdealmax, 
+                                                                               MAX(CASE WHEN d .itemnumber IN (24) AND d .Transtype = 'Discount' THEN 1 ELSE 0 END) AS hasDisc5, MAX(CASE WHEN d .itemnumber IN (106) AND d .Transtype = 'Discount' THEN 1 ELSE 0 END) 
                                                                                AS hasStore50, MAX(CASE WHEN d .itemnumber IN (105) AND d .Transtype = 'Discount' THEN 1 ELSE 0 END) AS hasMall20
                                                       FROM            dbo.CHECK_DETAIL AS cd INNER JOIN
                                                                                dbo.dts_object AS d ON cd.ObjectNumber = d.itemnumber
                                                       GROUP BY cd.CheckID)
-    SELECT        cd.ObjectNumber, d.itemname, ISNULL(SUM(cd.SalesCount), 0) AS qty, ISNULL(SUM(cd.Total), 0) AS amt, v.busidate AS BusinessDate, v.busidatetime AS sys_datetime,
-                              ISNULL(ROUND(SUM(CASE WHEN d .Transtype = 'Item Sale' AND cd.Total > 0 AND df.hasLessemp = 1 THEN (cd.Total / 1.12) - (cd.Total / 1.12) * 0.10 WHEN d .Transtype = 'Item Sale' AND df.hasSoloparentmax = 1 AND
-                              cd.total >= 2000 THEN (cd.Total / 1.12) - 400 WHEN d .Transtype = 'Item Sale' AND df.hasSoloparent20 = 1 THEN (cd.Total / 1.12) - (cd.Total / 1.12 * 0.20) WHEN d .Transtype = 'Item Sale' AND
-                              df.hasSoloparent5percent = 1 THEN (cd.Total / 1.12) - (cd.Total / 1.12 * 0.05) WHEN d .Transtype = 'Item Sale' AND df.hasNationalAth = 1 THEN (cd.Total / 1.12) - (cd.Total / 1.12 * 0.20) WHEN d .Transtype = 'Item Sale' AND
-                              df.hasmedalvalor = 1 THEN (cd.Total / 1.12) - (cd.Total / 1.12 * 0.20) WHEN d .Transtype = 'Item Sale' AND df.hasflashdeal20 = 1 THEN (cd.Total / 1.12) - (cd.Total / 1.12 * 0.20) WHEN d .Transtype = 'Item Sale' AND
-                              df.hasflashdealmax = 1 THEN ((cd.Total - ((160.71 / v.TotSales) * cd.Total)) / 1.12) WHEN d .Transtype = 'Item Sale' AND df.hasSoloparent10 = 1 THEN (cd.Total / 1.12) - (cd.Total / 1.12 * 0.10)
-                              WHEN d .Transtype = 'Item Sale' AND df.hasStore50 = 1 THEN ((cd.Total) - (cd.Total * 0.50)) / 1.12 WHEN d .Transtype = 'Item Sale' AND df.hasMall20 = 1 THEN ((cd.Total) - (cd.Total * 0.20))
-                              / 1.12 WHEN d .Transtype = 'Item Sale' AND v.order_type IN ('Standard', 'Zero Rated', 'Medal of Valor') THEN cd.Total / 1.12 WHEN v.order_type IN ('PWD', 'Senior Citizen') AND
+    SELECT        cd.ObjectNumber, d.itemname, ISNULL(SUM(cd.SalesCount), 0) AS qty, ISNULL(SUM(cd.Total), 0) AS amt, v.busidate AS BusinessDate, v.busidatetime AS sys_datetime, 
+                              ISNULL(ROUND(SUM(CASE WHEN d .Transtype = 'Item Sale' AND cd.Total > 0 AND df.hasLessemp = 1 THEN (cd.Total / 1.12) - (cd.Total / 1.12) * 0.10 WHEN d .Transtype = 'Item Sale' AND df.hasSoloparentmax = 1 AND 
+                              cd.total >= 2000 THEN (cd.Total / 1.12) - 400 WHEN d .Transtype = 'Item Sale' AND df.hasSoloparent20 = 1 THEN (cd.Total / 1.12) - (cd.Total / 1.12 * 0.20) WHEN d .Transtype = 'Item Sale' AND 
+                              df.hasSoloparent5percent = 1 THEN (cd.Total / 1.12) - (cd.Total / 1.12 * 0.05) WHEN d .Transtype = 'Item Sale' AND df.hasNationalAth = 1 THEN (cd.Total / 1.12) - (cd.Total / 1.12 * 0.20) WHEN d .Transtype = 'Item Sale' AND 
+                              df.hasmedalvalor = 1 THEN (cd.Total / 1.12) - (cd.Total / 1.12 * 0.20) WHEN d .Transtype = 'Item Sale' AND df.hasflashdeal20 = 1 THEN (cd.Total / 1.12) - (cd.Total / 1.12 * 0.20) WHEN d .Transtype = 'Item Sale' AND 
+                              df.hasflashdealmax = 1 THEN ((cd.Total - ((160.71 / v.TotSales) * cd.Total)) / 1.12) WHEN d .Transtype = 'Item Sale' AND df.hasSoloparent10 = 1 THEN (cd.Total / 1.12) - (cd.Total / 1.12 * 0.10) 
+                              WHEN d .Transtype = 'Item Sale' AND df.hasStore50 = 1 THEN ((cd.Total) - (cd.Total * 0.50)) / 1.12 WHEN d .Transtype = 'Item Sale' AND df.hasMall20 = 1 THEN ((cd.Total) - (cd.Total * 0.20)) 
+                              / 1.12 WHEN d .Transtype = 'Item Sale' AND v.order_type IN ('Standard', 'Zero Rated', 'Medal of Valor') THEN cd.Total / 1.12 WHEN v.order_type IN ('PWD', 'Senior Citizen') AND 
                               d .Transtype = 'Item Sale' THEN cd.Total - (cd.Total / 1.12) * 0.32 ELSE 0 END), 2), 0) AS Netsales, ISNULL(ROUND(SUM(CASE WHEN v.order_type IN ('Standard', 'National Athletes', 'Medal of Valor') AND df.hasMall20 <> 1 AND
-                               df.hasStore50 <> 1 AND df.hasflashdealmax <> 1 AND d .Transtype = 'Item Sale' THEN (cd.Total / 1.12) * 0.12 WHEN v.order_type = 'Standard' AND d .Transtype = 'Item Sale' AND
-                              df.hasMall20 = 1 THEN (cd.Total - (cd.Total * 0.20)) / 1.12 * 0.12 WHEN v.order_type = 'Standard' AND d .Transtype = 'Item Sale' AND df.hasStore50 = 1 THEN (cd.Total - (cd.Total * 0.50))
-                              / 1.12 * 0.12 WHEN v.order_type = 'Standard' AND d .Transtype = 'Item Sale' AND df.hasflashdealmax = 1 THEN ((cd.Total - ((160.71 / v.TotSales) * cd.Total)) / 1.12) * 0.12 ELSE 0 END), 2), 0) AS taxcollected,
-                              ISNULL(ROUND(SUM(CASE WHEN v.order_type = 'Standard' AND d .Transtype = 'Item Sale' AND df.hasflashdealmax = 1 THEN (cd.Total - ((160.71 / v.TotSales) * cd.Total)) / 1.12 WHEN v.order_type IN ('Standard',
-                              'National Athletes', 'Medal of Valor') AND df.hasMall20 <> 1 AND df.hasStore50 <> 1 AND df.hasflashdealmax <> 1 AND d .Transtype = 'Item Sale' THEN (cd.Total / 1.12) ELSE 0 END), 2), 0) AS VatableSales,
-                              ISNULL(ROUND(SUM(CASE WHEN v.order_type IN ('Senior Citizen', 'PWD', 'Zero Rated') AND d .Transtype = 'Item Sale' THEN (cd.Total / 1.12) * 0.12 ELSE 0 END), 2), 0) AS lessvat,
-                              ISNULL(ROUND(SUM(CASE WHEN v.order_type = 'Senior Citizen' AND d .Transtype = 'Item Sale' THEN (cd.Total / 1.12) * 0.20 ELSE 0 END), 2), 0) AS LessSC, ISNULL(ROUND(SUM(CASE WHEN v.order_type = 'PWD' AND
-                              d .Transtype = 'Item Sale' THEN (cd.Total / 1.12) * 0.20 ELSE 0 END), 2), 0) AS LessPWD, ISNULL(ROUND(SUM(CASE WHEN d .Transtype = 'Item Sale' AND df.hasLessemp = 1 THEN (cd.Total / 1.12) * 0.10 ELSE 0 END), 2), 0)
-                              AS lessemp, ISNULL(ROUND(SUM(CASE WHEN d .Transtype = 'Item Sale' AND df.hasNationalAth = 1 THEN (cd.Total / 1.12) * 0.20 ELSE 0 END), 2), 0) AS lessNationalAth,
-                              ISNULL(ROUND(SUM(CASE WHEN d .Transtype = 'Item Sale' AND df.hasSoloparentmax = 1 AND cd.Total >= 2000 THEN 400 WHEN d .Transtype = 'Item Sale' AND
-                              df.hasSoloparent20 = 1 THEN cd.Total / 1.12 * 0.20 WHEN d .Transtype = 'Item Sale' AND df.hasSoloparent5percent = 1 THEN cd.Total / 1.12 * 0.05 WHEN d .Transtype = 'Item Sale' AND
-                              df.hasSoloparent10 = 1 THEN cd.Total / 1.12 * 0.10 ELSE 0 END), 2), 0) AS lessSoloparent, ISNULL(ROUND(SUM(CASE WHEN d .Transtype = 'Item Sale' AND df.hasmedalvalor = 1 THEN (cd.Total / 1.12) * 0.20 ELSE 0 END), 2),
-                              0) AS LessMedalValor, CASE WHEN d .Transtype = 'Service Charge' THEN v.GC_sales ELSE 0 END AS srvc_amt, CASE WHEN v.GC_excess IS NOT NULL AND
-                              d .Transtype = 'Item Sale' THEN v.GC_excess ELSE 0 END AS GC_excess, ISNULL(ROUND(SUM(CASE WHEN d .Transtype = 'Item Sale' AND
-                              df.hasflashdeal20 = 1 THEN cd.Total / 1.12 * 0.20 WHEN d .Transtype = 'item Sale' AND df.hasflashdealmax = 1 THEN (160.71 / v.TotSales) * cd.Total WHEN d .Transtype = 'Item Sale' AND
-                              df.hasDisc5 = 1 THEN cd.Total / 1.12 * 0.05 WHEN d .Transtype = 'Item Sale' AND df.hasStore50 = 1 THEN cd.Total * 0.50 WHEN d .Transtype = 'Item Sale' AND df.hasMall20 = 1 THEN cd.Total * 0.20 ELSE 0 END), 2), 0)
-                              AS other_disc, d.Transtype, cd.CheckID, v.CheckNumber, r.rvctype, v.order_type, emp.CheckName AS emp_name, v.Workstation, v.FCRInvNumber
+                               df.hasStore50 <> 1 AND df.hasflashdealmax <> 1 AND d .Transtype = 'Item Sale' THEN (cd.Total / 1.12) * 0.12 WHEN v.order_type = 'Standard' AND d .Transtype = 'Item Sale' AND 
+                              df.hasMall20 = 1 THEN (cd.Total - (cd.Total * 0.20)) / 1.12 * 0.12 WHEN v.order_type = 'Standard' AND d .Transtype = 'Item Sale' AND df.hasStore50 = 1 THEN (cd.Total - (cd.Total * 0.50)) 
+                              / 1.12 * 0.12 WHEN v.order_type = 'Standard' AND d .Transtype = 'Item Sale' AND df.hasflashdealmax = 1 THEN ((cd.Total - ((160.71 / v.TotSales) * cd.Total)) / 1.12) * 0.12 ELSE 0 END), 2), 0) AS taxcollected, 
+                              ISNULL(ROUND(SUM(CASE WHEN v.order_type = 'Standard' AND d .Transtype = 'Item Sale' AND df.hasflashdealmax = 1 THEN (cd.Total - ((160.71 / v.TotSales) * cd.Total)) / 1.12 WHEN v.order_type = 'Standard' AND 
+                              d .Transtype = 'Item Sale' AND df.hasLessemp = 1 THEN (cd.Total / 1.12) - (cd.Total / 1.12 * 0.10) WHEN v.order_type = 'Standard' AND d .Transtype = 'Item Sale' AND df.hasSoloparent5percent = 1 THEN (cd.Total / 1.12) 
+                              - (cd.Total / 1.12 * 0.05) WHEN v.order_type IN ('Standard', 'National Athletes', 'Medal of Valor') AND df.hasMall20 <> 1 AND df.hasStore50 <> 1 AND df.hasflashdealmax <> 1 AND 
+                              d .Transtype = 'Item Sale' THEN (cd.Total / 1.12) ELSE 0 END), 2), 0) AS VatableSales, ISNULL(ROUND(SUM(CASE WHEN v.order_type IN ('Senior Citizen', 'PWD', 'Zero Rated') AND 
+                              d .Transtype = 'Item Sale' THEN (cd.Total / 1.12) * 0.12 ELSE 0 END), 2), 0) AS lessvat, ISNULL(ROUND(SUM(CASE WHEN v.order_type = 'Senior Citizen' AND d .Transtype = 'Item Sale' THEN (cd.Total / 1.12) 
+                              * 0.20 ELSE 0 END), 2), 0) AS LessSC, ISNULL(ROUND(SUM(CASE WHEN v.order_type = 'PWD' AND d .Transtype = 'Item Sale' THEN (cd.Total / 1.12) * 0.20 ELSE 0 END), 2), 0) AS LessPWD, 
+                              ISNULL(ROUND(SUM(CASE WHEN d .Transtype = 'Item Sale' AND df.hasLessemp = 1 THEN (cd.Total / 1.12) * 0.10 ELSE 0 END), 2), 0) AS lessemp, ISNULL(ROUND(SUM(CASE WHEN d .Transtype = 'Item Sale' AND 
+                              df.hasNationalAth = 1 THEN (cd.Total / 1.12) * 0.20 ELSE 0 END), 2), 0) AS lessNationalAth, ISNULL(ROUND(SUM(CASE WHEN d .Transtype = 'Item Sale' AND df.hasSoloparentmax = 1 AND 
+                              cd.Total >= 2000 THEN 400 WHEN d .Transtype = 'Item Sale' AND df.hasSoloparent20 = 1 THEN cd.Total / 1.12 * 0.20 WHEN d .Transtype = 'Item Sale' AND 
+                              df.hasSoloparent5percent = 1 THEN cd.Total / 1.12 * 0.05 WHEN d .Transtype = 'Item Sale' AND df.hasSoloparent10 = 1 THEN cd.Total / 1.12 * 0.10 ELSE 0 END), 2), 0) AS lessSoloparent, 
+                              ISNULL(ROUND(SUM(CASE WHEN d .Transtype = 'Item Sale' AND df.hasmedalvalor = 1 THEN (cd.Total / 1.12) * 0.20 ELSE 0 END), 2), 0) AS LessMedalValor, 
+                              CASE WHEN d .Transtype = 'Service Charge' THEN v.GC_sales ELSE 0 END AS srvc_amt, CASE WHEN v.GC_excess IS NOT NULL AND d .Transtype = 'Item Sale' THEN v.GC_excess ELSE 0 END AS GC_excess, 
+                              ISNULL(ROUND(SUM(CASE WHEN d .Transtype = 'Item Sale' AND df.hasflashdeal20 = 1 THEN cd.Total / 1.12 * 0.20 WHEN d .Transtype = 'item Sale' AND df.hasflashdealmax = 1 THEN (160.71 / v.TotSales) 
+                              * cd.Total WHEN d .Transtype = 'Item Sale' AND df.hasDisc5 = 1 THEN cd.Total / 1.12 * 0.05 WHEN d .Transtype = 'Item Sale' AND df.hasStore50 = 1 THEN cd.Total * 0.50 WHEN d .Transtype = 'Item Sale' AND 
+                              df.hasMall20 = 1 THEN cd.Total * 0.20 ELSE 0 END), 2), 0) AS other_disc, d.Transtype, cd.CheckID, v.CheckNumber, r.rvctype, v.order_type, emp.CheckName AS emp_name, v.Workstation, v.FCRInvNumber
      FROM            dbo.CHECK_DETAIL AS cd LEFT OUTER JOIN
                               dbo.dts_object AS d ON cd.ObjectNumber = d.itemnumber LEFT OUTER JOIN
                               dbo.v_revenue AS v ON cd.CheckID = v.CheckID LEFT OUTER JOIN
@@ -142,7 +143,7 @@ WITH DiscountFlags AS (SELECT        cd.CheckID, MAX(CASE WHEN d .itemnumber = 1
                               dbo.EMPLOYEE AS emp ON cd.EmployeeID = emp.EmployeeID LEFT OUTER JOIN
                               dbo.dts_rvc AS r ON cd.RevCtrID = r.rvcid
      WHERE        (cd.ObjectNumber IS NOT NULL)
-     GROUP BY cd.ObjectNumber, d.itemname, v.busidate, v.busidatetime, d.Transtype, cd.CheckID, r.rvctype, v.order_type, v.CheckNumber, cd.Total, d.itemnumber, emp.CheckName, v.Workstation, v.GC_excess, v.GC_sales,
+     GROUP BY cd.ObjectNumber, d.itemname, v.busidate, v.busidatetime, d.Transtype, cd.CheckID, r.rvctype, v.order_type, v.CheckNumber, cd.Total, d.itemnumber, emp.CheckName, v.Workstation, v.GC_excess, v.GC_sales, 
                               v.FCRInvNumber
 GO
 /****** Object:  View [dbo].[v_menuitem_details]    Script Date: 11/27/2026 9:07:40 AM ******/
