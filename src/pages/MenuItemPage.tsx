@@ -1350,10 +1350,6 @@ function SalesTypeTable({
             Item Name
           </th>
 
-          <th>
-            Sales Type
-          </th>
-
           <th className="text-end">
             Qty
           </th>
@@ -1368,6 +1364,10 @@ function SalesTypeTable({
 
           <th className="text-end">
             Net Sales
+          </th>
+
+          <th>
+            Sales Type
           </th>
         </tr>
       </thead>
@@ -1404,19 +1404,6 @@ function SalesTypeTable({
                   {row.itemName}
                 </td>
 
-                <td>
-                  <span
-                    className="
-                      badge
-                      text-bg-light
-                      border
-                    "
-                  >
-                    {row.salesType ||
-                      '—'}
-                  </span>
-                </td>
-
                 <td className="text-end">
                   {formatQty(
                     row.qty,
@@ -1440,6 +1427,19 @@ function SalesTypeTable({
                     row.netSales
                   }
                 />
+
+                <td>
+                  <span
+                    className="
+                      badge
+                      text-bg-light
+                      border
+                    "
+                  >
+                    {row.salesType ||
+                      '—'}
+                  </span>
+                </td>
               </tr>
             ),
           )
@@ -1450,7 +1450,7 @@ function SalesTypeTable({
         0 && (
         <tfoot className="table-light fw-bold">
           <tr>
-            <td colSpan={3}>
+            <td colSpan={2}>
               Total
             </td>
 
@@ -1477,6 +1477,8 @@ function SalesTypeTable({
                 totals.netSales
               }
             />
+
+            <td />
           </tr>
         </tfoot>
       )}
