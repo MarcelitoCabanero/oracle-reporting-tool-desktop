@@ -1,12 +1,9 @@
 IF OBJECT_ID(N'[dbo].[v_itemdetail]', N'V') IS NOT NULL
 DROP VIEW [dbo].[v_itemdetail];
-GO
 
 SET ANSI_NULLS ON
-GO
 
 SET QUOTED_IDENTIFIER ON
-GO
 
 CREATE VIEW [dbo].[v_itemdetail]
 AS
@@ -15,6 +12,5 @@ SELECT        v.ObjectNumber, v.qty, v.amt, v.sys_datetime AS DetailPostingTime,
 FROM            dbo.v_salesdetails AS v LEFT OUTER JOIN
                          dbo.dts_object AS d ON v.ObjectNumber = d.itemnumber
 WHERE        (v.Transtype = 'Item Sale')
-GO
 
 
