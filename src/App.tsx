@@ -492,11 +492,10 @@ function App() {
   }, [theme])
 
   if (
-    isAuthenticated &&
-    (updateStatus === 'available' ||
-      updateStatus === 'downloading' ||
-      updateStatus === 'ready' ||
-      updateStatus === 'error')
+    updateStatus === 'available' ||
+    updateStatus === 'downloading' ||
+    updateStatus === 'ready' ||
+    updateStatus === 'error'
   ) {
     return (
       <RequiredUpdateScreen
