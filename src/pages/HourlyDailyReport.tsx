@@ -458,6 +458,10 @@ export function HourlyProductionSummary({ reports }: { reports: HourlyDailyRepor
   const posShellSold = posSales.reduce((total, row) => total + row.shellSold, 0)
   const posJclubSold = posSales.reduce((total, row) => total + row.jclubSold, 0)
   const posJpopsSold = posSales.reduce((total, row) => total + row.jpopsSold, 0)
+  const posNetSoldRing = posRingSold - summary.received.ring
+  const posNetSoldShell =
+    posShellSold + posJclubSold + posJpopsSold - summary.received.shell - summary.received.jpops
+  const posNetSoldTotal = posNetSoldRing + posNetSoldShell
   const quantities = (
     ring: number,
     shell: number,
@@ -529,7 +533,7 @@ export function HourlyProductionSummary({ reports }: { reports: HourlyDailyRepor
         },
         {
           label: 'Total produced sold',
-          quantities: quantities(summary.netProducedSales.ring, summary.netProducedSales.shell, summary.netProducedSales.total),
+          quantities: quantities(posNetSoldRing, posNetSoldShell, posNetSoldTotal),
           kind: 'subtotal',
         },
       ],
@@ -796,7 +800,7 @@ export function HourlyProductionSummary({ reports }: { reports: HourlyDailyRepor
       <HourlyPosReport
         reports={orderedReports}
         allocation={{
-          sold: summary.netProducedSales.total ?? 0,
+          sold: posNetSoldTotal,
           foc: focRing + focShell,
           waste: summary.totalWaste.total ?? 0,
           buffer: bufferTotals.total ?? 0,
