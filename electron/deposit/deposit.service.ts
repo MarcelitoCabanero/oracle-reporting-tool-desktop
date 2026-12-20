@@ -335,10 +335,11 @@ export async function createDeposit(
       seenBaseNames.add(lower)
     }
 
-    // Get trusted ROF totals from LocalDB.
+    // Get trusted ROF totals from HQDB for this branch.
     const rofSource =
       await getDepositSource(
         input.businessDate,
+        locationName,
       )
 
     if (!rofSource.exists) {

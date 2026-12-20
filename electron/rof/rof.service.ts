@@ -27,15 +27,23 @@ function isValidDate(value: string): boolean {
   return !Number.isNaN(date.getTime())
 }
 
-export async function loadRofSource(businessDate: string) {
+export async function loadRofSource(
+  businessDate: string,
+  locationName: string,
+) {
   if (!isValidDate(businessDate)) {
     throw new Error('Invalid business date.')
   }
 
+  const cleanLocation = locationName.trim()
+  if (!cleanLocation) {
+    throw new Error('Location is required.')
+  }
+
   const [cash, nonCash, status] = await Promise.all([
-    getCashSource(businessDate),
-    getNonCashSource(businessDate),
-    getRofStatus(businessDate),
+    getCashSource(businessDate, cleanLocation),
+    getNonCashSource(businessDate, cleanLocation),
+    getRofStatus(businessDate, cleanLocation),
   ])
 
   return {
@@ -49,12 +57,18 @@ export async function loadRofSource(businessDate: string) {
 
 export async function loadRofDetails(
   businessDate: string,
+  locationName: string,
 ): Promise<RofDetails> {
   if (!isValidDate(businessDate)) {
     throw new Error('Invalid business date.')
   }
 
-  const status = await getRofStatus(businessDate)
+  const cleanLocation = locationName.trim()
+  if (!cleanLocation) {
+    throw new Error('Location is required.')
+  }
+
+  const status = await getRofStatus(businessDate, cleanLocation)
 
   if (!status.exists) {
     return {
@@ -66,8 +80,8 @@ export async function loadRofDetails(
   }
 
   const [cash, nonCash] = await Promise.all([
-    getSavedCash(businessDate),
-    getSavedNonCash(businessDate),
+    getSavedCash(businessDate, cleanLocation),
+    getSavedNonCash(businessDate, cleanLocation),
   ])
 
   return {
@@ -89,7 +103,9 @@ export async function createRof(
       }
     }
 
-    if (!input.locationName.trim()) {
+    const cleanLocation = input.locationName.trim()
+
+    if (!cleanLocation) {
       return {
         success: false,
         message: 'Location is required.',
@@ -134,7 +150,7 @@ export async function createRof(
       }
     }
 
-    const status = await getRofStatus(input.businessDate)
+    const status = await getRofStatus(input.businessDate, cleanLocation)
 
     if (status.exists) {
       return {
@@ -143,7 +159,10 @@ export async function createRof(
       }
     }
 
-    const rofId = await saveRof(input)
+    const rofId = await saveRof({
+      ...input,
+      locationName: cleanLocation,
+    })
 
     return {
       success: true,
@@ -165,6 +184,7 @@ export async function createRof(
 
 export async function deleteRof(
   businessDate: string,
+  locationName: string,
 ): Promise<DeleteRofResult> {
   try {
     if (!isValidDate(businessDate)) {
@@ -174,8 +194,18 @@ export async function deleteRof(
       }
     }
 
+    const cleanLocation = locationName.trim()
+
+    if (!cleanLocation) {
+      return {
+        success: false,
+        message: 'Location is required.',
+      }
+    }
+
     const status = await getRofStatus(
       businessDate,
+      cleanLocation,
     )
 
     if (!status.exists) {
@@ -188,6 +218,7 @@ export async function deleteRof(
 
     await deleteRofByBusinessDate(
       businessDate,
+      cleanLocation,
     )
 
     return {
@@ -281,11 +312,37 @@ export {
 
 export async function getDepositSource(
   businessDate: string,
+  locationName: string,
 ): Promise<RofDepositSource> {
   try {
+    if (!isValidDate(businessDate)) {
+      return {
+        exists: false,
+        businessDate,
+        rofId: null,
+        posAmount: 0,
+        actualAmount: 0,
+        message: 'Invalid business date.',
+      }
+    }
+
+    const cleanLocation = locationName.trim()
+
+    if (!cleanLocation) {
+      return {
+        exists: false,
+        businessDate,
+        rofId: null,
+        posAmount: 0,
+        actualAmount: 0,
+        message: 'Location is required.',
+      }
+    }
+
     const status =
       await getRofStatus(
         businessDate,
+        cleanLocation,
       )
 
     if (!status.exists) {
@@ -303,6 +360,7 @@ export async function getDepositSource(
     const totals =
       await getRofCashTotals(
         businessDate,
+        cleanLocation,
       )
 
     return {

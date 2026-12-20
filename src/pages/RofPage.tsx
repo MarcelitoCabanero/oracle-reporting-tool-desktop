@@ -545,6 +545,14 @@ function RofPage() {
   // =========================================================
 
   async function loadData() {
+    if (!user) {
+      setMessage(
+        'Unable to determine logged-in location.',
+      )
+
+      return
+    }
+
     try {
       setShowValidation(
         false,
@@ -562,6 +570,7 @@ function RofPage() {
         await window.api.rof
           .loadSource(
             businessDate,
+            user.locationName,
           )
 
       setRofExists(
@@ -573,6 +582,7 @@ function RofPage() {
           await window.api.rof
             .loadDetails(
               businessDate,
+              user.locationName,
             )
 
         setCashRows(
@@ -672,6 +682,14 @@ function RofPage() {
   // =========================================================
 
   async function deleteRof() {
+    if (!user) {
+      setMessage(
+        'Unable to determine logged-in location.',
+      )
+
+      return
+    }
+
     if (!rofExists) {
       setMessage(
         'No ROF exists for this business date.',
@@ -697,6 +715,7 @@ function RofPage() {
         await window.api.rof
           .delete(
             businessDate,
+            user.locationName,
           )
 
       setMessage(

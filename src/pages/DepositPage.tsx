@@ -943,6 +943,7 @@ function DepositPage() {
         await window.api.rof
           .getDepositSource(
             businessDate,
+            user.locationName,
           )
 
       if (!source.exists) {

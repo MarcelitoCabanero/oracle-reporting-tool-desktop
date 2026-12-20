@@ -21,9 +21,11 @@ export function registerRofIpc() {
     async (
       _event,
       businessDate: string,
+      locationName: string,
     ) => {
       return loadRofSource(
         businessDate,
+        locationName,
       )
     },
   )
@@ -33,9 +35,11 @@ export function registerRofIpc() {
     async (
       _event,
       businessDate: string,
+      locationName: string,
     ) => {
       return loadRofDetails(
         businessDate,
+        locationName,
       )
     },
   )
@@ -55,9 +59,11 @@ export function registerRofIpc() {
     async (
       _event,
       businessDate: string,
+      locationName: string,
     ) => {
       return deleteRof(
         businessDate,
+        locationName,
       )
     },
   )
@@ -82,9 +88,11 @@ export function registerRofIpc() {
   async (
     _event,
     businessDate: string,
+    locationName: string,
   ) => {
     return getDepositSource(
       businessDate,
+      locationName,
     )
   },
 )

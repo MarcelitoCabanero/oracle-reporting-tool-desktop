@@ -828,10 +828,12 @@ declare global {
 rof: {
   loadSource: (
     businessDate: string,
+    locationName: string,
   ) => Promise<RofSourceResult>
 
   loadDetails: (
     businessDate: string,
+    locationName: string,
   ) => Promise<RofDetails>
 
   loadSummary: (
@@ -846,10 +848,12 @@ rof: {
 
   delete: (
     businessDate: string,
+    locationName: string,
   ) => Promise<DeleteRofResult>
 
 getDepositSource: (
   businessDate: string,
+  locationName: string,
 ) => Promise<RofDepositSource>
 
 }

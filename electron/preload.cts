@@ -145,16 +145,18 @@ contextBridge.exposeInMainWorld('api', {
   },
 
 rof: {
-  loadSource: (businessDate: string) =>
+  loadSource: (businessDate: string, locationName: string) =>
     ipcRenderer.invoke(
       'rof:load-source',
       businessDate,
+      locationName,
     ),
 
-  loadDetails: (businessDate: string) =>
+  loadDetails: (businessDate: string, locationName: string) =>
     ipcRenderer.invoke(
       'rof:load-details',
       businessDate,
+      locationName,
     ),
 
   loadSummary: (
@@ -175,18 +177,21 @@ rof: {
       input,
     ),
 
-  delete: (businessDate: string) =>
+  delete: (businessDate: string, locationName: string) =>
     ipcRenderer.invoke(
       'rof:delete',
       businessDate,
+      locationName,
     ),
 
 getDepositSource: (
   businessDate: string,
+  locationName: string,
 ) =>
   ipcRenderer.invoke(
     'rof:get-deposit-source',
     businessDate,
+    locationName,
   ),
 },
 

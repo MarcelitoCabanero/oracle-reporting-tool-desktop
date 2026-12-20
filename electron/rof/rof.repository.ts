@@ -102,8 +102,10 @@ export async function getRofSummary(
 
 export async function getCashSource(
   businessDate: string,
+  locationName?: string,
 ): Promise<RofCashSource[]> {
   const split = await splitDateRangeByHqPosted(businessDate, businessDate, {
+    locationName,
     sourceTable: 'v_salesdetails',
   })
 
@@ -169,8 +171,10 @@ export async function getCashSource(
 
 export async function getNonCashSource(
   businessDate: string,
+  locationName?: string,
 ): Promise<RofNonCashSource[]> {
   const split = await splitDateRangeByHqPosted(businessDate, businessDate, {
+    locationName,
     sourceTable: 'v_salesdetails',
   })
 
@@ -230,17 +234,20 @@ export async function getNonCashSource(
 
 export async function getRofStatus(
   businessDate: string,
+  locationName: string,
 ): Promise<RofStatus> {
   const pool = await getHqDbPool()
 
   const result = await pool
     .request()
     .input('businessDate', sql.Date, businessDate)
+    .input('locationName', sql.VarChar, locationName)
     .query(`
       SELECT TOP 1
         rof_id
       FROM dbo.dts_rof_header
       WHERE busidate = @businessDate
+        AND locationname = @locationName
     `)
 
   if (result.recordset.length === 0) {
@@ -258,12 +265,14 @@ export async function getRofStatus(
 
 export async function getSavedCash(
   businessDate: string,
+  locationName: string,
 ): Promise<RofCashEntry[]> {
   const pool = await getHqDbPool()
 
   const result = await pool
     .request()
     .input('businessDate', sql.Date, businessDate)
+    .input('locationName', sql.VarChar, locationName)
     .query(`
       SELECT
         cashiername,
@@ -274,6 +283,7 @@ export async function getSavedCash(
         remarks
       FROM dbo.dts_rof_cash
       WHERE busidate = @businessDate
+        AND locationname = @locationName
       ORDER BY cashiername
     `)
 
@@ -289,12 +299,14 @@ export async function getSavedCash(
 
 export async function getSavedNonCash(
   businessDate: string,
+  locationName: string,
 ): Promise<RofNonCashEntry[]> {
   const pool = await getHqDbPool()
 
   const result = await pool
     .request()
     .input('businessDate', sql.Date, businessDate)
+    .input('locationName', sql.VarChar, locationName)
     .query(`
       SELECT
         tendername,
@@ -303,6 +315,7 @@ export async function getSavedNonCash(
         remarks
       FROM dbo.dts_rof_noncash
       WHERE busidate = @businessDate
+        AND locationname = @locationName
       ORDER BY tendername
     `)
 
@@ -326,10 +339,12 @@ export async function saveRof(
   try {
     const duplicateCheck = await new sql.Request(transaction)
       .input('businessDate', sql.Date, input.businessDate)
+      .input('locationName', sql.VarChar, input.locationName)
       .query(`
         SELECT TOP 1 rof_id
         FROM dbo.dts_rof_header
         WHERE busidate = @businessDate
+          AND locationname = @locationName
       `)
 
     if (duplicateCheck.recordset.length > 0) {
@@ -447,6 +462,7 @@ export async function saveRof(
 }
 export async function deleteRofByBusinessDate(
   businessDate: string,
+  locationName: string,
 ): Promise<void> {
   const pool = await getHqDbPool()
 
@@ -457,29 +473,35 @@ export async function deleteRofByBusinessDate(
   try {
     await new sql.Request(transaction)
       .input('businessDate', sql.Date, businessDate)
+      .input('locationName', sql.VarChar, locationName)
       .query(`
         DELETE d
         FROM dbo.dts_rof_cash AS d
         INNER JOIN dbo.dts_rof_header AS h
           ON d.rof_id = h.rof_id
         WHERE h.busidate = @businessDate
+          AND h.locationname = @locationName
       `)
 
     await new sql.Request(transaction)
       .input('businessDate', sql.Date, businessDate)
+      .input('locationName', sql.VarChar, locationName)
       .query(`
         DELETE d
         FROM dbo.dts_rof_noncash AS d
         INNER JOIN dbo.dts_rof_header AS h
           ON d.rof_id = h.rof_id
         WHERE h.busidate = @businessDate
+          AND h.locationname = @locationName
       `)
 
     await new sql.Request(transaction)
       .input('businessDate', sql.Date, businessDate)
+      .input('locationName', sql.VarChar, locationName)
       .query(`
         DELETE FROM dbo.dts_rof_header
         WHERE busidate = @businessDate
+          AND locationname = @locationName
       `)
 
     await transaction.commit()
@@ -495,6 +517,7 @@ export async function deleteRofByBusinessDate(
 }
 export async function getRofCashTotals(
   businessDate: string,
+  locationName: string,
 ): Promise<{
   posAmount: number
   actualAmount: number
@@ -509,6 +532,11 @@ export async function getRofCashTotals(
         'businessDate',
         sql.Date,
         businessDate,
+      )
+      .input(
+        'locationName',
+        sql.VarChar,
+        locationName,
       )
       .query(`
         SELECT
@@ -526,6 +554,8 @@ export async function getRofCashTotals(
 
         WHERE busidate =
           @businessDate
+          AND locationname =
+            @locationName
       `)
 
   const row =
