@@ -488,23 +488,36 @@ export function HourlyProductionSummary({ reports }: { reports: HourlyDailyRepor
     bufferShell,
     bufferRing + bufferShell,
   )
+  const manualWasteRing =
+    (manualValue('wasteDoughGrams', 'ring') ?? 0) +
+    (manualValue('wasteFrozenDough', 'ring') ?? 0)
+  const manualWasteShell =
+    (manualValue('wasteDoughGrams', 'shell') ?? 0) +
+    (manualValue('wasteFrozenDough', 'shell') ?? 0)
+  const trackedWasteRing =
+    summary.fryingWaste.ring + summary.toppingWaste.ring + summary.proofingWaste.ring + manualWasteRing
+  const trackedWasteShell =
+    summary.fryingWaste.shell + summary.fryingWaste.jpops +
+    summary.toppingWaste.shell + summary.toppingWaste.jpops +
+    summary.proofingWaste.shell + summary.proofingWaste.jpops + manualWasteShell
+  const trackedWasteTotal = trackedWasteRing + trackedWasteShell
+  const trackedExcessWaste = Math.max(0, trackedWasteTotal - summary.tolerableWaste)
+  const trackedExcessWasteEquivalent = trackedExcessWaste * 27
   const focRing = (sumManual(manualFocKeys, 'ring') ?? 0) + report.posFoc.ring
   const focShell = (sumManual(manualFocKeys, 'shell') ?? 0) +
     report.posFoc.shell + report.posFoc.jpops + report.posFoc.jclub
   const transferredRing = summary.transferred.ring
   const transferredShell = summary.transferred.shell + summary.transferred.jpops
   const totalRing =
-    summary.sold.ring - summary.received.ring +
+    posNetSoldRing +
     focRing +
-    summary.proofingWaste.ring + summary.fryingWaste.ring + summary.toppingWaste.ring +
+    trackedWasteRing +
     (bufferTotals.ring ?? 0) +
     transferredRing
   const totalShell =
-    summary.sold.shell + summary.sold.jpops - summary.received.shell - summary.received.jpops +
+    posNetSoldShell +
     focShell +
-    summary.proofingWaste.shell + summary.proofingWaste.jpops +
-    summary.fryingWaste.shell + summary.fryingWaste.jpops +
-    summary.toppingWaste.shell + summary.toppingWaste.jpops +
+    trackedWasteShell +
     (bufferTotals.shell ?? 0) +
     transferredShell
   const summaryRangeTotal = totalRing + totalShell
@@ -588,7 +601,7 @@ export function HourlyProductionSummary({ reports }: { reports: HourlyDailyRepor
         { label: manualFieldLabels.wasteFrozenDough, quantities: unavailable, manualKey: 'wasteFrozenDough' },
         {
           label: 'Total actual wastages (tracked)',
-          quantities: quantities(summary.totalWaste.ring, summary.totalWaste.shell + summary.totalWaste.jpops, summary.totalWaste.total),
+          quantities: quantities(trackedWasteRing, trackedWasteShell, trackedWasteTotal),
           kind: 'subtotal',
         },
       ],
@@ -637,15 +650,15 @@ export function HourlyProductionSummary({ reports }: { reports: HourlyDailyRepor
     },
     {
       label: 'Total actual wastages',
-      quantities: quantities(summary.totalWaste.ring, summary.totalWaste.shell + summary.totalWaste.jpops, summary.totalWaste.total),
+      quantities: quantities(trackedWasteRing, trackedWasteShell, trackedWasteTotal),
     },
     {
       label: 'Excess wastages',
-      quantities: { ring: null, shell: null, total: summary.excessWaste },
+      quantities: { ring: null, shell: null, total: trackedExcessWaste },
     },
     {
       label: 'Excess waste equivalent (₱27 per piece)',
-      quantities: { ring: null, shell: null, total: summary.excessWasteEquivalent },
+      quantities: { ring: null, shell: null, total: trackedExcessWasteEquivalent },
     },
   ]
 
@@ -802,7 +815,7 @@ export function HourlyProductionSummary({ reports }: { reports: HourlyDailyRepor
         allocation={{
           sold: posNetSoldTotal,
           foc: focRing + focShell,
-          waste: summary.totalWaste.total ?? 0,
+          waste: trackedWasteTotal,
           buffer: bufferTotals.total ?? 0,
           variance: summary.produced.total - summaryRangeTotal,
           transfer: transferredRing + transferredShell,
