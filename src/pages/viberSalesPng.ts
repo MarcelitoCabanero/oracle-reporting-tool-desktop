@@ -223,6 +223,30 @@ function buildTemplateLines(
       value: `${fmtQty(metrics.menuHighlights.ecoBagQty)} pcs / ${fmtAmount(metrics.menuHighlights.ecoBagAmt)}`,
     },
 
+    { kind: 'spacer', height: 14 },
+
+    // Delivery & Channels
+    {
+      kind: 'kv',
+      label: 'Food Panda:',
+      value: `${fmtQty(metrics.channels.foodPandaQty, 0)} trans / ${fmtAmount(metrics.channels.foodPandaAmt)}`,
+    },
+    {
+      kind: 'kv',
+      label: 'Grab:',
+      value: `${fmtQty(metrics.channels.grabQty, 0)} trans / ${fmtAmount(metrics.channels.grabAmt)}`,
+    },
+    {
+      kind: 'kv',
+      label: 'Drive Thru:',
+      value: `${fmtQty(metrics.channels.driveThruQty, 0)} trans / ${fmtAmount(metrics.channels.driveThruAmt)}`,
+    },
+    {
+      kind: 'kv',
+      label: 'SM Online:',
+      value: `${fmtQty(metrics.channels.smOnlineQty, 0)} trans / ${fmtAmount(metrics.channels.smOnlineAmt)}`,
+    },
+
     { kind: 'spacer', height: 10 },
     { kind: 'divider' },
     { kind: 'spacer', height: 10 },

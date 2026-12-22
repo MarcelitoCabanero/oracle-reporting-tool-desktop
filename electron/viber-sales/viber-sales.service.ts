@@ -6,6 +6,7 @@ import { loadManpowerDailyBudget } from '../manpower-budget/manpower-budget.repo
 import { loadSalesTargetData } from '../sales-target/sales-target.repository.js'
 import {
   loadSavedViberSalesRecord,
+  queryChannelSales,
   queryDailyDiscounts,
   queryLastTransactionTime,
   queryMenuItemHighlights,
@@ -79,6 +80,7 @@ async function computeLiveMetrics(
     manpowerOutcome,
     discountsOutcome,
     menuHighlightsOutcome,
+    channelsOutcome,
     hourlyReportOutcome,
     hourlyManualOutcome,
     lastTxOutcome,
@@ -87,6 +89,7 @@ async function computeLiveMetrics(
     loadManpowerDailyBudget(year, month),
     queryDailyDiscounts(businessDate, locationName),
     queryMenuItemHighlights(businessDate),
+    queryChannelSales(businessDate, locationName),
     getHourlyDailyReport({ businessDate, locationName }),
     loadHourlySummaryInput({ dateFrom: businessDate, dateTo: businessDate, locationName }),
     queryLastTransactionTime(businessDate),
@@ -225,6 +228,33 @@ async function computeLiveMetrics(
   } else {
     console.warn('Viber Sales: queryMenuItemHighlights failed:', menuHighlightsOutcome.reason)
     warnings.push('Unable to load menu item highlights from local v_menuitem_summary.')
+  }
+
+  // 4b. Revenue Center Channels (Food Panda, Grab, Drive Thru, SM Online)
+  const channels = {
+    foodPandaQty: 0,
+    foodPandaAmt: 0,
+    grabQty: 0,
+    grabAmt: 0,
+    driveThruQty: 0,
+    driveThruAmt: 0,
+    smOnlineQty: 0,
+    smOnlineAmt: 0,
+  }
+  if (channelsOutcome.status === 'fulfilled') {
+    const ch = channelsOutcome.value
+    channels.foodPandaQty = ch.foodPandaQty
+    channels.foodPandaAmt = ch.foodPandaAmt
+    channels.grabQty = ch.grabQty
+    channels.grabAmt = ch.grabAmt
+    channels.driveThruQty = ch.driveThruQty
+    channels.driveThruAmt = ch.driveThruAmt
+    channels.smOnlineQty = ch.smOnlineQty
+    channels.smOnlineAmt = ch.smOnlineAmt
+    if (ch.warning) warnings.push(ch.warning)
+  } else {
+    console.warn('Viber Sales: queryChannelSales failed:', channelsOutcome.reason)
+    warnings.push('Unable to load Delivery, Drive Thru, and SM Online channel sales.')
   }
 
   // 5. Hourly Sales Donut Summary, Percentage Allocation, and Last 4 Hours Sold Donuts
@@ -388,6 +418,7 @@ async function computeLiveMetrics(
       discounts,
       msrCategories,
       menuHighlights,
+      channels,
       donutWaste,
       allocation,
       lastFourHours,

@@ -15,6 +15,7 @@ import {
   ShoppingBag,
   Sparkles,
   Trash2,
+  Truck,
   UserCheck,
 } from 'lucide-react'
 import { renderViberSalesPngDataUrl } from './viberSalesPng'
@@ -595,6 +596,59 @@ export default function ViberSalesPage() {
                         <span className="vs-unit">pcs</span>
                       </td>
                       <td className="vs-num">{fmtAmount(metrics.menuHighlights.ecoBagAmt)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </section>
+
+              <section className="vs-card" aria-label="Delivery and Channels">
+                <header className="vs-card-header">
+                  <h3 className="vs-card-title">
+                    <Truck size={15} />
+                    Delivery &amp; Channels
+                  </h3>
+                  <span className="vs-card-subtitle">Revenue Centers</span>
+                </header>
+                <table className="vs-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Channel</th>
+                      <th scope="col" className="vs-num">Qty</th>
+                      <th scope="col" className="vs-num">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">Food Panda</th>
+                      <td className="vs-num">
+                        {fmtQty(metrics.channels.foodPandaQty, 0)}
+                        <span className="vs-unit">trans</span>
+                      </td>
+                      <td className="vs-num">{fmtAmount(metrics.channels.foodPandaAmt)}</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Grab</th>
+                      <td className="vs-num">
+                        {fmtQty(metrics.channels.grabQty, 0)}
+                        <span className="vs-unit">trans</span>
+                      </td>
+                      <td className="vs-num">{fmtAmount(metrics.channels.grabAmt)}</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Drive Thru</th>
+                      <td className="vs-num">
+                        {fmtQty(metrics.channels.driveThruQty, 0)}
+                        <span className="vs-unit">trans</span>
+                      </td>
+                      <td className="vs-num">{fmtAmount(metrics.channels.driveThruAmt)}</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">SM Online</th>
+                      <td className="vs-num">
+                        {fmtQty(metrics.channels.smOnlineQty, 0)}
+                        <span className="vs-unit">trans</span>
+                      </td>
+                      <td className="vs-num">{fmtAmount(metrics.channels.smOnlineAmt)}</td>
                     </tr>
                   </tbody>
                 </table>

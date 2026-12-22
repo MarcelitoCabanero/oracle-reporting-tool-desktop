@@ -57,6 +57,16 @@ export interface ViberSalesMetrics {
     ecoBagQty: number
     ecoBagAmt: number
   }
+  channels: {
+    foodPandaQty: number
+    foodPandaAmt: number
+    grabQty: number
+    grabAmt: number
+    driveThruQty: number
+    driveThruAmt: number
+    smOnlineQty: number
+    smOnlineAmt: number
+  }
   donutWaste: {
     wp: number
     wt: number

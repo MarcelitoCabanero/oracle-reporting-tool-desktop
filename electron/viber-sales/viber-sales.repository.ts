@@ -53,6 +53,18 @@ export interface MenuItemHighlightsResult {
   ecoBagAmt: number
 }
 
+export interface ChannelSalesResult {
+  foodPandaQty: number
+  foodPandaAmt: number
+  grabQty: number
+  grabAmt: number
+  driveThruQty: number
+  driveThruAmt: number
+  smOnlineQty: number
+  smOnlineAmt: number
+  warning?: string
+}
+
 const viberSalesSchema = `
   IF OBJECT_ID(N'dbo.dts_viber_sales_eod', N'U') IS NULL
   BEGIN
@@ -104,6 +116,14 @@ const viberSalesSchema = `
       merchandise_amt DECIMAL(18,2) NOT NULL CONSTRAINT DF_vse_merchandise_amt DEFAULT (0),
       eco_bag_qty DECIMAL(18,2) NOT NULL CONSTRAINT DF_vse_eco_bag_qty DEFAULT (0),
       eco_bag_amt DECIMAL(18,2) NOT NULL CONSTRAINT DF_vse_eco_bag_amt DEFAULT (0),
+      food_panda_qty INT NOT NULL CONSTRAINT DF_vse_food_panda_qty DEFAULT (0),
+      food_panda_amt DECIMAL(18,2) NOT NULL CONSTRAINT DF_vse_food_panda_amt DEFAULT (0),
+      grab_qty INT NOT NULL CONSTRAINT DF_vse_grab_qty DEFAULT (0),
+      grab_amt DECIMAL(18,2) NOT NULL CONSTRAINT DF_vse_grab_amt DEFAULT (0),
+      drive_thru_qty INT NOT NULL CONSTRAINT DF_vse_drive_thru_qty DEFAULT (0),
+      drive_thru_amt DECIMAL(18,2) NOT NULL CONSTRAINT DF_vse_drive_thru_amt DEFAULT (0),
+      sm_online_qty INT NOT NULL CONSTRAINT DF_vse_sm_online_qty DEFAULT (0),
+      sm_online_amt DECIMAL(18,2) NOT NULL CONSTRAINT DF_vse_sm_online_amt DEFAULT (0),
       waste_plain_wp DECIMAL(18,2) NOT NULL CONSTRAINT DF_vse_waste_plain_wp DEFAULT (0),
       waste_topping_wt DECIMAL(18,2) NOT NULL CONSTRAINT DF_vse_waste_topping_wt DEFAULT (0),
       waste_dough_pcs DECIMAL(18,2) NOT NULL CONSTRAINT DF_vse_waste_dough_pcs DEFAULT (0),
@@ -138,6 +158,22 @@ const viberSalesSchema = `
       CONSTRAINT CK_dts_viber_sales_eod_status CHECK (status IN ('Pending', 'Verified'))
     );
   END;
+  IF COL_LENGTH(N'dbo.dts_viber_sales_eod', N'food_panda_qty') IS NULL
+    ALTER TABLE dbo.dts_viber_sales_eod ADD food_panda_qty INT NOT NULL CONSTRAINT DF_vse_food_panda_qty DEFAULT (0);
+  IF COL_LENGTH(N'dbo.dts_viber_sales_eod', N'food_panda_amt') IS NULL
+    ALTER TABLE dbo.dts_viber_sales_eod ADD food_panda_amt DECIMAL(18,2) NOT NULL CONSTRAINT DF_vse_food_panda_amt DEFAULT (0);
+  IF COL_LENGTH(N'dbo.dts_viber_sales_eod', N'grab_qty') IS NULL
+    ALTER TABLE dbo.dts_viber_sales_eod ADD grab_qty INT NOT NULL CONSTRAINT DF_vse_grab_qty DEFAULT (0);
+  IF COL_LENGTH(N'dbo.dts_viber_sales_eod', N'grab_amt') IS NULL
+    ALTER TABLE dbo.dts_viber_sales_eod ADD grab_amt DECIMAL(18,2) NOT NULL CONSTRAINT DF_vse_grab_amt DEFAULT (0);
+  IF COL_LENGTH(N'dbo.dts_viber_sales_eod', N'drive_thru_qty') IS NULL
+    ALTER TABLE dbo.dts_viber_sales_eod ADD drive_thru_qty INT NOT NULL CONSTRAINT DF_vse_drive_thru_qty DEFAULT (0);
+  IF COL_LENGTH(N'dbo.dts_viber_sales_eod', N'drive_thru_amt') IS NULL
+    ALTER TABLE dbo.dts_viber_sales_eod ADD drive_thru_amt DECIMAL(18,2) NOT NULL CONSTRAINT DF_vse_drive_thru_amt DEFAULT (0);
+  IF COL_LENGTH(N'dbo.dts_viber_sales_eod', N'sm_online_qty') IS NULL
+    ALTER TABLE dbo.dts_viber_sales_eod ADD sm_online_qty INT NOT NULL CONSTRAINT DF_vse_sm_online_qty DEFAULT (0);
+  IF COL_LENGTH(N'dbo.dts_viber_sales_eod', N'sm_online_amt') IS NULL
+    ALTER TABLE dbo.dts_viber_sales_eod ADD sm_online_amt DECIMAL(18,2) NOT NULL CONSTRAINT DF_vse_sm_online_amt DEFAULT (0);
   IF NOT EXISTS (
     SELECT 1 FROM sys.indexes
     WHERE object_id = OBJECT_ID(N'dbo.dts_viber_sales_eod')
@@ -292,6 +328,16 @@ function mapRowToSavedRecord(row: Record<string, unknown>): SavedViberSalesRecor
         ecoBagQty: toNum(row.eco_bag_qty),
         ecoBagAmt: toNum(row.eco_bag_amt),
       },
+      channels: {
+        foodPandaQty: Math.round(toNum(row.food_panda_qty)),
+        foodPandaAmt: toNum(row.food_panda_amt),
+        grabQty: Math.round(toNum(row.grab_qty)),
+        grabAmt: toNum(row.grab_amt),
+        driveThruQty: Math.round(toNum(row.drive_thru_qty)),
+        driveThruAmt: toNum(row.drive_thru_amt),
+        smOnlineQty: Math.round(toNum(row.sm_online_qty)),
+        smOnlineAmt: toNum(row.sm_online_amt),
+      },
       donutWaste: {
         wp: toNum(row.waste_plain_wp),
         wt: toNum(row.waste_topping_wt),
@@ -384,6 +430,14 @@ function bindMetricsInputs(request: sql.Request, metrics: ViberSalesMetrics): vo
     .input('merchandiseAmt', sql.Decimal(18, 2), round2(metrics.menuHighlights.merchandiseAmt))
     .input('ecoBagQty', sql.Decimal(18, 2), round2(metrics.menuHighlights.ecoBagQty))
     .input('ecoBagAmt', sql.Decimal(18, 2), round2(metrics.menuHighlights.ecoBagAmt))
+    .input('foodPandaQty', sql.Int, Math.round(metrics.channels.foodPandaQty))
+    .input('foodPandaAmt', sql.Decimal(18, 2), round2(metrics.channels.foodPandaAmt))
+    .input('grabQty', sql.Int, Math.round(metrics.channels.grabQty))
+    .input('grabAmt', sql.Decimal(18, 2), round2(metrics.channels.grabAmt))
+    .input('driveThruQty', sql.Int, Math.round(metrics.channels.driveThruQty))
+    .input('driveThruAmt', sql.Decimal(18, 2), round2(metrics.channels.driveThruAmt))
+    .input('smOnlineQty', sql.Int, Math.round(metrics.channels.smOnlineQty))
+    .input('smOnlineAmt', sql.Decimal(18, 2), round2(metrics.channels.smOnlineAmt))
     .input('wastePlainWp', sql.Decimal(18, 2), round2(metrics.donutWaste.wp))
     .input('wasteToppingWt', sql.Decimal(18, 2), round2(metrics.donutWaste.wt))
     .input('wasteDoughPcs', sql.Decimal(18, 2), round2(metrics.donutWaste.wasteDoughPcs))
@@ -513,6 +567,175 @@ export async function queryDailyDiscounts(
     pwdAmt: round2(hqData.pwdAmt + localData.pwdAmt),
     empQty: hqData.empQty + localData.empQty,
     empAmt: round2(hqData.empAmt + localData.empAmt),
+    warning,
+  }
+}
+
+function emptyChannelSales(): Omit<ChannelSalesResult, 'warning'> {
+  return {
+    foodPandaQty: 0,
+    foodPandaAmt: 0,
+    grabQty: 0,
+    grabAmt: 0,
+    driveThruQty: 0,
+    driveThruAmt: 0,
+    smOnlineQty: 0,
+    smOnlineAmt: 0,
+  }
+}
+
+async function queryLocalChannelSalesForRanges(
+  ranges: DateRangeChunk[],
+): Promise<Omit<ChannelSalesResult, 'warning'>> {
+  if (ranges.length === 0) return emptyChannelSales()
+  const pool = await getLocalDbPool()
+  const request = pool.request()
+  const filter = bindDateRangesPredicate(request, 'CAST(BusinessDate AS date)', ranges, 'locCh')
+  const res = await request.query(`
+    SELECT
+      ISNULL(SUM(CASE
+        WHEN LTRIM(RTRIM(ISNULL(rvctype, ''))) = 'Delivery FP' AND Transtype = 'Tender'
+        THEN ISNULL(qty, 0) ELSE 0
+      END), 0) AS foodPandaQty,
+      ISNULL(SUM(CASE
+        WHEN LTRIM(RTRIM(ISNULL(rvctype, ''))) = 'Delivery FP' AND Transtype = 'Tender'
+        THEN ISNULL(amt, 0) ELSE 0
+      END), 0) AS foodPandaAmt,
+      ISNULL(SUM(CASE
+        WHEN LTRIM(RTRIM(ISNULL(rvctype, ''))) = 'Delivery Grab' AND Transtype = 'Tender'
+        THEN ISNULL(qty, 0) ELSE 0
+      END), 0) AS grabQty,
+      ISNULL(SUM(CASE
+        WHEN LTRIM(RTRIM(ISNULL(rvctype, ''))) = 'Delivery Grab' AND Transtype = 'Tender'
+        THEN ISNULL(amt, 0) ELSE 0
+      END), 0) AS grabAmt,
+      COUNT(DISTINCT CASE
+        WHEN LTRIM(RTRIM(ISNULL(rvctype, ''))) = 'Drive Thru' AND Transtype = 'Item Sale'
+        THEN CheckID
+      END) AS driveThruQty,
+      ISNULL(SUM(CASE
+        WHEN LTRIM(RTRIM(ISNULL(rvctype, ''))) = 'Drive Thru' AND Transtype = 'Item Sale'
+        THEN ISNULL(Netsales, 0) ELSE 0
+      END), 0) AS driveThruAmt,
+      ISNULL(SUM(CASE
+        WHEN LTRIM(RTRIM(ISNULL(rvctype, ''))) = 'SM Online App' AND Transtype = 'Tender'
+        THEN ISNULL(qty, 0) ELSE 0
+      END), 0) AS smOnlineQty,
+      ISNULL(SUM(CASE
+        WHEN LTRIM(RTRIM(ISNULL(rvctype, ''))) = 'SM Online App' AND Transtype = 'Tender'
+        THEN ISNULL(amt, 0) ELSE 0
+      END), 0) AS smOnlineAmt
+    FROM dbo.v_salesdetails
+    WHERE ${filter}
+      AND LTRIM(RTRIM(ISNULL(rvctype, ''))) IN ('Delivery FP', 'Delivery Grab', 'Drive Thru', 'SM Online App')
+  `)
+  const row = res.recordset[0]
+  return {
+    foodPandaQty: Math.round(toNum(row?.foodPandaQty)),
+    foodPandaAmt: round2(toNum(row?.foodPandaAmt)),
+    grabQty: Math.round(toNum(row?.grabQty)),
+    grabAmt: round2(toNum(row?.grabAmt)),
+    driveThruQty: Math.round(toNum(row?.driveThruQty)),
+    driveThruAmt: round2(toNum(row?.driveThruAmt)),
+    smOnlineQty: Math.round(toNum(row?.smOnlineQty)),
+    smOnlineAmt: round2(toNum(row?.smOnlineAmt)),
+  }
+}
+
+async function queryHqChannelSalesForRanges(
+  locationName: string,
+  ranges: DateRangeChunk[],
+): Promise<Omit<ChannelSalesResult, 'warning'>> {
+  if (ranges.length === 0) return emptyChannelSales()
+  const pool = await getHqDbPool()
+  const request = pool.request()
+  request.input('locationName', sql.VarChar(50), locationName)
+  const filter = bindDateRangesPredicate(request, 'CAST(businessdate AS date)', ranges, 'hqCh')
+  const res = await request.query(`
+    SELECT
+      ISNULL(SUM(CASE
+        WHEN LTRIM(RTRIM(ISNULL(REVENUECENTERNAME, ''))) = 'Delivery FP' AND TRANSACTIONTYPE = 'Tender'
+        THEN ISNULL(LINECOUNT, 0) ELSE 0
+      END), 0) AS foodPandaQty,
+      ISNULL(SUM(CASE
+        WHEN LTRIM(RTRIM(ISNULL(REVENUECENTERNAME, ''))) = 'Delivery FP' AND TRANSACTIONTYPE = 'Tender'
+        THEN ISNULL(LINETOTAL, 0) ELSE 0
+      END), 0) AS foodPandaAmt,
+      ISNULL(SUM(CASE
+        WHEN LTRIM(RTRIM(ISNULL(REVENUECENTERNAME, ''))) = 'Delivery Grab' AND TRANSACTIONTYPE = 'Tender'
+        THEN ISNULL(LINECOUNT, 0) ELSE 0
+      END), 0) AS grabQty,
+      ISNULL(SUM(CASE
+        WHEN LTRIM(RTRIM(ISNULL(REVENUECENTERNAME, ''))) = 'Delivery Grab' AND TRANSACTIONTYPE = 'Tender'
+        THEN ISNULL(LINETOTAL, 0) ELSE 0
+      END), 0) AS grabAmt,
+      COUNT(DISTINCT CASE
+        WHEN LTRIM(RTRIM(ISNULL(REVENUECENTERNAME, ''))) = 'Drive Thru' AND TRANSACTIONTYPE = 'Item Sale'
+        THEN GUESTCHECKID
+      END) AS driveThruQty,
+      ISNULL(SUM(CASE
+        WHEN LTRIM(RTRIM(ISNULL(REVENUECENTERNAME, ''))) = 'Drive Thru' AND TRANSACTIONTYPE = 'Item Sale'
+        THEN ISNULL(netsales, 0) ELSE 0
+      END), 0) AS driveThruAmt,
+      ISNULL(SUM(CASE
+        WHEN LTRIM(RTRIM(ISNULL(REVENUECENTERNAME, ''))) = 'SM Online App' AND TRANSACTIONTYPE = 'Tender'
+        THEN ISNULL(LINECOUNT, 0) ELSE 0
+      END), 0) AS smOnlineQty,
+      ISNULL(SUM(CASE
+        WHEN LTRIM(RTRIM(ISNULL(REVENUECENTERNAME, ''))) = 'SM Online App' AND TRANSACTIONTYPE = 'Tender'
+        THEN ISNULL(LINETOTAL, 0) ELSE 0
+      END), 0) AS smOnlineAmt
+    FROM dbo.dts_details
+    WHERE locationname = @locationName
+      AND ${filter}
+      AND LTRIM(RTRIM(ISNULL(REVENUECENTERNAME, ''))) IN ('Delivery FP', 'Delivery Grab', 'Drive Thru', 'SM Online App')
+  `)
+  const row = res.recordset[0]
+  return {
+    foodPandaQty: Math.round(toNum(row?.foodPandaQty)),
+    foodPandaAmt: round2(toNum(row?.foodPandaAmt)),
+    grabQty: Math.round(toNum(row?.grabQty)),
+    grabAmt: round2(toNum(row?.grabAmt)),
+    driveThruQty: Math.round(toNum(row?.driveThruQty)),
+    driveThruAmt: round2(toNum(row?.driveThruAmt)),
+    smOnlineQty: Math.round(toNum(row?.smOnlineQty)),
+    smOnlineAmt: round2(toNum(row?.smOnlineAmt)),
+  }
+}
+
+export async function queryChannelSales(
+  businessDate: string,
+  locationName: string,
+): Promise<ChannelSalesResult> {
+  const split = await splitDateRangeByHqPosted(businessDate, businessDate, {
+    locationName,
+    sourceTable: 'v_salesdetails',
+  })
+
+  let hqData = emptyChannelSales()
+  let localRanges = split.localRanges
+  let warning = split.warning
+
+  if (split.hqRanges.length > 0 && split.locationName) {
+    try {
+      hqData = await queryHqChannelSalesForRanges(split.locationName, split.hqRanges)
+    } catch (error) {
+      console.warn('HQDB channel sales query failed; falling back to LocalDB:', error)
+      localRanges = [{ from: businessDate, to: businessDate }]
+      warning = 'HQ database could not be reached for delivery/channel sales; using Local POS data.'
+    }
+  }
+
+  const localData = await queryLocalChannelSalesForRanges(localRanges)
+  return {
+    foodPandaQty: hqData.foodPandaQty + localData.foodPandaQty,
+    foodPandaAmt: round2(hqData.foodPandaAmt + localData.foodPandaAmt),
+    grabQty: hqData.grabQty + localData.grabQty,
+    grabAmt: round2(hqData.grabAmt + localData.grabAmt),
+    driveThruQty: hqData.driveThruQty + localData.driveThruQty,
+    driveThruAmt: round2(hqData.driveThruAmt + localData.driveThruAmt),
+    smOnlineQty: hqData.smOnlineQty + localData.smOnlineQty,
+    smOnlineAmt: round2(hqData.smOnlineAmt + localData.smOnlineAmt),
     warning,
   }
 }
@@ -830,6 +1053,14 @@ export async function saveAndSubmitViberSalesRecord(input: {
       merchandise_amt = @merchandiseAmt,
       eco_bag_qty = @ecoBagQty,
       eco_bag_amt = @ecoBagAmt,
+      food_panda_qty = @foodPandaQty,
+      food_panda_amt = @foodPandaAmt,
+      grab_qty = @grabQty,
+      grab_amt = @grabAmt,
+      drive_thru_qty = @driveThruQty,
+      drive_thru_amt = @driveThruAmt,
+      sm_online_qty = @smOnlineQty,
+      sm_online_amt = @smOnlineAmt,
       waste_plain_wp = @wastePlainWp,
       waste_topping_wt = @wasteToppingWt,
       waste_dough_pcs = @wasteDoughPcs,
@@ -882,6 +1113,7 @@ export async function saveAndSubmitViberSalesRecord(input: {
         jclub_qty, jclub_amt, pastry_qty, pastry_amt, jcool_qty, jcool_amt,
         family_treats_qty, hot_food_qty, premium_donuts_qty, sig_drinks_20g_qty, sig_drinks_10g_qty,
         merchandise_qty, merchandise_amt, eco_bag_qty, eco_bag_amt,
+        food_panda_qty, food_panda_amt, grab_qty, grab_amt, drive_thru_qty, drive_thru_amt, sm_online_qty, sm_online_amt,
         waste_plain_wp, waste_topping_wt, waste_dough_pcs, waste_dough_grams, raw_waste, waste_frozen_dough,
         waste_estimate_we, waste_plain_wpl, waste_sales_ws, waste_jpops_boxes, staff_meal_pcs,
         alloc_sold_qty, alloc_sold_pct, alloc_foc_qty, alloc_foc_pct, alloc_waste_qty, alloc_waste_pct,
@@ -898,6 +1130,7 @@ export async function saveAndSubmitViberSalesRecord(input: {
         @jclubQty, @jclubAmt, @pastryQty, @pastryAmt, @jcoolQty, @jcoolAmt,
         @familyTreatsQty, @hotFoodQty, @premiumDonutsQty, @sigDrinks20gQty, @sigDrinks10gQty,
         @merchandiseQty, @merchandiseAmt, @ecoBagQty, @ecoBagAmt,
+        @foodPandaQty, @foodPandaAmt, @grabQty, @grabAmt, @driveThruQty, @driveThruAmt, @smOnlineQty, @smOnlineAmt,
         @wastePlainWp, @wasteToppingWt, @wasteDoughPcs, @wasteDoughGrams, @rawWaste, @wasteFrozenDough,
         @wasteEstimateWe, @wastePlainWpl, @wasteSalesWs, @wasteJpopsBoxes, @staffMealPcs,
         @allocSoldQty, @allocSoldPct, @allocFocQty, @allocFocPct, @allocWasteQty, @allocWastePct,
@@ -1072,6 +1305,14 @@ async function syncPendingViberSalesEodsOnce(syncIds?: string[]): Promise<number
             merchandise_amt = @merchandiseAmt,
             eco_bag_qty = @ecoBagQty,
             eco_bag_amt = @ecoBagAmt,
+            food_panda_qty = @foodPandaQty,
+            food_panda_amt = @foodPandaAmt,
+            grab_qty = @grabQty,
+            grab_amt = @grabAmt,
+            drive_thru_qty = @driveThruQty,
+            drive_thru_amt = @driveThruAmt,
+            sm_online_qty = @smOnlineQty,
+            sm_online_amt = @smOnlineAmt,
             waste_plain_wp = @wastePlainWp,
             waste_topping_wt = @wasteToppingWt,
             waste_dough_pcs = @wasteDoughPcs,
@@ -1117,6 +1358,7 @@ async function syncPendingViberSalesEodsOnce(syncIds?: string[]): Promise<number
             jclub_qty, jclub_amt, pastry_qty, pastry_amt, jcool_qty, jcool_amt,
             family_treats_qty, hot_food_qty, premium_donuts_qty, sig_drinks_20g_qty, sig_drinks_10g_qty,
             merchandise_qty, merchandise_amt, eco_bag_qty, eco_bag_amt,
+            food_panda_qty, food_panda_amt, grab_qty, grab_amt, drive_thru_qty, drive_thru_amt, sm_online_qty, sm_online_amt,
             waste_plain_wp, waste_topping_wt, waste_dough_pcs, waste_dough_grams, raw_waste, waste_frozen_dough,
             waste_estimate_we, waste_plain_wpl, waste_sales_ws, waste_jpops_boxes, staff_meal_pcs,
             alloc_sold_qty, alloc_sold_pct, alloc_foc_qty, alloc_foc_pct, alloc_waste_qty, alloc_waste_pct,
@@ -1133,6 +1375,7 @@ async function syncPendingViberSalesEodsOnce(syncIds?: string[]): Promise<number
             @jclubQty, @jclubAmt, @pastryQty, @pastryAmt, @jcoolQty, @jcoolAmt,
             @familyTreatsQty, @hotFoodQty, @premiumDonutsQty, @sigDrinks20gQty, @sigDrinks10gQty,
             @merchandiseQty, @merchandiseAmt, @ecoBagQty, @ecoBagAmt,
+            @foodPandaQty, @foodPandaAmt, @grabQty, @grabAmt, @driveThruQty, @driveThruAmt, @smOnlineQty, @smOnlineAmt,
             @wastePlainWp, @wasteToppingWt, @wasteDoughPcs, @wasteDoughGrams, @rawWaste, @wasteFrozenDough,
             @wasteEstimateWe, @wastePlainWpl, @wasteSalesWs, @wasteJpopsBoxes, @staffMealPcs,
             @allocSoldQty, @allocSoldPct, @allocFocQty, @allocFocPct, @allocWasteQty, @allocWastePct,
