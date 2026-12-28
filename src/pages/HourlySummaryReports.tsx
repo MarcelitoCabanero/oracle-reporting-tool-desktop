@@ -141,8 +141,9 @@ function MssdReport({
   const totalsByReport = reports.map((report) =>
     report.rows.reduce((totals, row) => ({
       ring: totals.ring + row.sold.ring,
-      shell: totals.shell + row.sold.shell + row.sold.jpops,
-    }), amounts(0, 0)),
+      shell: totals.shell + row.sold.shell,
+      jpops: totals.jpops + row.sold.jpops,
+    }), { ring: 0, shell: 0, jpops: 0 }),
   )
 
   return (
@@ -154,7 +155,7 @@ function MssdReport({
             {reports.map((report) => (
               <th
                 scope="colgroup"
-                colSpan={2}
+                colSpan={3}
                 className={selectedDate === report.businessDate ? 'hourly-summary-selected-date' : undefined}
                 key={report.businessDate}
               >
@@ -170,6 +171,7 @@ function MssdReport({
             {reports.flatMap((report) => [
               <th scope="col" key={`${report.businessDate}-ring`}>Ring</th>,
               <th scope="col" key={`${report.businessDate}-shell`}>Shell</th>,
+              <th scope="col" key={`${report.businessDate}-jpops`}>JPops</th>,
             ])}
           </tr>
         </thead>
@@ -182,28 +184,30 @@ function MssdReport({
                 return [
                   <td className={selectedDate === report.businessDate ? 'hourly-summary-selected-date' : undefined} key={`${report.businessDate}-ring-${hourIndex}`}>{quantity(row?.sold.ring ?? 0)}</td>,
                   <td className={selectedDate === report.businessDate ? 'hourly-summary-selected-date' : undefined} key={`${report.businessDate}-shell-${hourIndex}`}>{quantity(
-                    (row?.sold.shell ?? 0) + (row?.sold.jpops ?? 0),
+                    row?.sold.shell ?? 0,
                   )}</td>,
+                  <td className={selectedDate === report.businessDate ? 'hourly-summary-selected-date' : undefined} key={`${report.businessDate}-jpops-${hourIndex}`}>{quantity(row?.sold.jpops ?? 0)}</td>,
                 ]
               })}
             </tr>
           ))}
           <tr className="hourly-summary-subtotal-row">
-            <th scope="row">TOTAL (Ring / Shell)</th>
+            <th scope="row">TOTAL (Ring / Shell / JPops)</th>
             {totalsByReport.flatMap((dayTotal, index) => [
               <td className={selectedDate === reports[index].businessDate ? 'hourly-summary-selected-date' : undefined} key={`${reports[index].businessDate}-ring-subtotal`}>{quantity(dayTotal.ring)}</td>,
               <td className={selectedDate === reports[index].businessDate ? 'hourly-summary-selected-date' : undefined} key={`${reports[index].businessDate}-shell-subtotal`}>{quantity(dayTotal.shell)}</td>,
+              <td className={selectedDate === reports[index].businessDate ? 'hourly-summary-selected-date' : undefined} key={`${reports[index].businessDate}-jpops-subtotal`}>{quantity(dayTotal.jpops)}</td>,
             ])}
           </tr>
           <tr className="hourly-summary-total-row">
             <th scope="row">TOTAL DONUTS SOLD</th>
             {totalsByReport.map((dayTotal, index) => (
               <td
-                colSpan={2}
+                colSpan={3}
                 className={selectedDate === reports[index].businessDate ? 'hourly-summary-selected-date' : undefined}
                 key={`${reports[index].businessDate}-donut-total`}
               >
-                {quantity(dayTotal.ring + dayTotal.shell)}
+                {quantity(dayTotal.ring + dayTotal.shell + dayTotal.jpops)}
               </td>
             ))}
           </tr>

@@ -171,12 +171,11 @@ function rollupHourlyReport(
   for (const row of sources.sales) {
     const key = normalizeHourRange(row.hourRange)
     const current = salesByHour.get(key) ?? emptyTotals()
-    const jpopsEquivalent = row.jpopsSold * 24
     salesByHour.set(key, addTotals(current, {
       ring: row.ringSold,
       shell: row.shellSold + row.jclubSold,
-      jpops: jpopsEquivalent,
-      total: row.ringSold + row.shellSold + row.jclubSold + jpopsEquivalent,
+      jpops: row.jpopsSold,
+      total: row.ringSold + row.shellSold + row.jclubSold + row.jpopsSold,
     }))
   }
 

@@ -203,7 +203,7 @@ function HourlyPosComparison({ report }: HourlyDailyReportProps) {
         </table>
       </div>
       <p className="hourly-pos-comparison-note">
-        Bars use a shared scale for the selected product. Hours with no activity are hidden. Shell POS sales include J.Club. JPops values follow the conversion returned by v_donutsold; POS sales can include stock produced earlier or received.
+        Bars use a shared scale for the selected product. Hours with no activity are hidden. Shell POS sales include J.Club. JPops POS sales show raw counts; production and waste may use shell-equivalent quantities.
       </p>
     </section>
   )
@@ -1096,6 +1096,27 @@ export function HourlyPosReport({
 function HourlyDailyReportView({ report }: HourlyDailyReportProps) {
   const { summary } = report
   const rows = report.rows
+  const posDonutsSold = (report.posSales ?? []).reduce(
+    (total, sale) => total + sale.ringSold + sale.shellSold + sale.jclubSold + sale.jpopsSold,
+    0,
+  )
+  const producedExcludingJpops = summary.produced.total - summary.produced.jpops
+  const receivedExcludingJpops = summary.received.total - summary.received.jpops
+  const transferredExcludingJpops = summary.transferred.total - summary.transferred.jpops
+  const netProducedSalesForKpi = posDonutsSold - receivedExcludingJpops
+  const varianceForKpi =
+    producedExcludingJpops - netProducedSalesForKpi - transferredExcludingJpops
+  const varianceAllocationForKpi = producedExcludingJpops === 0
+    ? 0
+    : varianceForKpi / producedExcludingJpops
+  const processWasteExcludingJpops = summary.totalWaste.total - summary.totalWaste.jpops
+  const wasteAllocationExcludingJpops = producedExcludingJpops === 0
+    ? 0
+    : processWasteExcludingJpops / producedExcludingJpops
+  const excessWasteExcludingJpops = Math.max(
+    0,
+    processWasteExcludingJpops - producedExcludingJpops * 0.01,
+  )
   const summaryInputKey = `${report.locationName}:${report.businessDate}`
   const [bufferWasteInputs, setBufferWasteInputs] = useState<{
     key: string
@@ -1167,23 +1188,23 @@ function HourlyDailyReportView({ report }: HourlyDailyReportProps) {
       <div className="hourly-report-kpis">
         <article className="hourly-report-kpi produced">
           <span>Produced donuts</span>
-          <strong>{quantity(summary.produced.total)}</strong>
-          <small>Ring and shell-equivalent quantity</small>
+          <strong>{quantity(producedExcludingJpops)}</strong>
+          <small>Ring and Shell; JPops excluded</small>
         </article>
         <article className="hourly-report-kpi sold">
           <span>POS donuts sold</span>
-          <strong>{quantity(summary.sold.total)}</strong>
-          <small>Hourly sales including converted JPops</small>
+          <strong>{quantity(posDonutsSold)}</strong>
+          <small>Ring, Shell, J.Club, and raw JPops</small>
         </article>
         <article className="hourly-report-kpi variance">
           <span>Variance vs. produced</span>
-          <strong>{quantity(summary.variance.total)}</strong>
-          <small>{percent(summary.varianceAllocation)} of production</small>
+          <strong>{quantity(varianceForKpi)}</strong>
+          <small>{percent(varianceAllocationForKpi)} of production;</small>
         </article>
         <article className="hourly-report-kpi waste">
           <span>Total process waste</span>
-          <strong>{quantity(summary.totalWaste.total)}</strong>
-          <small>{percent(summary.wasteAllocation)} of production</small>
+          <strong>{quantity(processWasteExcludingJpops)}</strong>
+          <small>{percent(wasteAllocationExcludingJpops)} of production; JPops excluded</small>
         </article>
       </div>
 
@@ -1226,7 +1247,7 @@ function HourlyDailyReportView({ report }: HourlyDailyReportProps) {
               <th colSpan={5} scope="colgroup">Proofing</th>
               <th colSpan={5} scope="colgroup">Frying</th>
               <th colSpan={5} scope="colgroup">Topping</th>
-              <th colSpan={2} scope="colgroup">POS sold</th>
+              <th colSpan={3} scope="colgroup">POS sold</th>
               <th colSpan={2} scope="colgroup">Transfers</th>
               <th colSpan={2} scope="colgroup">Ending balance</th>
             </tr>
@@ -1247,7 +1268,8 @@ function HourlyDailyReportView({ report }: HourlyDailyReportProps) {
               <th className="hourly-report-waste-heading" colSpan={2} scope="colgroup">Bad/Waste</th>
               <th className="hourly-report-waste-heading" rowSpan={2} scope="col">Waste %</th>
               <th rowSpan={2} scope="col">Ring</th>
-              <th rowSpan={2} scope="col">Shell eq.</th>
+              <th rowSpan={2} scope="col">Shell</th>
+              <th rowSpan={2} scope="col">JPops</th>
               <th rowSpan={2} scope="col">Ring</th>
               <th rowSpan={2} scope="col">Shell eq.</th>
               <th rowSpan={2} scope="col">Ring</th>
@@ -1274,6 +1296,7 @@ function HourlyDailyReportView({ report }: HourlyDailyReportProps) {
               <td>{quantity(jpopsTrayCount(report.retardingProduced.jpops))}</td>
               <td>{quantity(report.retardingProduced.jpops)}</td>
               <td>{quantity(Math.ceil((report.retardingProduced.ring + report.retardingProduced.shell) / 240))}</td>
+              <td>—</td>
               <td>—</td>
               <td>—</td>
               <td>—</td>
@@ -1324,7 +1347,8 @@ function HourlyDailyReportView({ report }: HourlyDailyReportProps) {
                 <td className="hourly-report-waste-cell">{quantity(row.toppingWaste.shell + row.toppingWaste.jpops)}</td>
                 <td className="hourly-report-waste-cell">{percent(row.toppingWasteRate)}</td>
                 <td>{quantity(row.sold.ring)}</td>
-                <td>{quantity(row.sold.shell + row.sold.jpops)}</td>
+                <td>{quantity(row.sold.shell)}</td>
+                <td>{quantity(row.sold.jpops)}</td>
                 <td>{quantity(row.transfers.ring)}</td>
                 <td>{quantity(row.transfers.shell + row.transfers.jpops)}</td>
                 <td>{quantity(row.ending.ring)}</td>
@@ -1361,7 +1385,7 @@ function HourlyDailyReportView({ report }: HourlyDailyReportProps) {
                 {activeBufferWasteInputs ? quantity(activeBufferWasteInputs.values.ws.shell) : '—'}
               </td>
               <td className="hourly-report-waste-cell">—</td>
-              {Array.from({ length: 6 }, (_, index) => <td key={`ending-${index}`}>—</td>)}
+              {Array.from({ length: 7 }, (_, index) => <td key={`ending-${index}`}>—</td>)}
             </tr>
           </tbody>
           <tfoot>
@@ -1392,7 +1416,8 @@ function HourlyDailyReportView({ report }: HourlyDailyReportProps) {
               <td className="hourly-report-waste-cell">{quantity(summary.toppingWaste.shell + summary.toppingWaste.jpops)}</td>
               <td className="hourly-report-waste-cell">{percent(summary.toppingWaste.total / (toppingGood + summary.toppingWaste.total || 1))}</td>
               <td>{quantity(summary.sold.ring)}</td>
-              <td>{quantity(summary.sold.shell + summary.sold.jpops)}</td>
+              <td>{quantity(summary.sold.shell)}</td>
+              <td>{quantity(summary.sold.jpops)}</td>
               <td>{quantity(rows.reduce((total, row) => total + row.transfers.ring, 0))}</td>
               <td>{quantity(rows.reduce((total, row) => total + row.transfers.shell + row.transfers.jpops, 0))}</td>
               <td>{quantity(summary.endingInventory.ring)}</td>
@@ -1403,11 +1428,11 @@ function HourlyDailyReportView({ report }: HourlyDailyReportProps) {
       </div>
 
       <div className="hourly-report-summary">
-        {showNetProducedSales && <div><span>Net produced sales (POS less received)</span><strong>{quantity(summary.netProducedSales.total)}</strong><small>{percent(summary.salesAllocation)} of produced quantity</small></div>}
-        <div><span>Variance</span><strong>{quantity(summary.variance.total)}</strong><small>Produced less net sales and transfers</small></div>
-        <div><span>Actual waste</span><strong>{quantity(summary.totalWaste.total)}</strong><small>Proofing + frying + topping</small></div>
-        <div><span>Excess waste</span><strong>{quantity(summary.excessWaste)}</strong><small>Actual less 1% allowance, positive only</small></div>
-        <div><span>Ending inventory</span><strong>{quantity(summary.endingInventory.total)}</strong><small>Ready quantity less POS sales and transfers</small></div>
+        {showNetProducedSales && <div><span>Net produced sales (POS less received)</span><strong>{quantity(netProducedSalesForKpi)}</strong><small>POS JPops are unconverted</small></div>}
+        <div><span>Variance</span><strong>{quantity(varianceForKpi)}</strong><small>Produced less net sales and transfers; POS JPops unconverted</small></div>
+        <div><span>Actual waste</span><strong>{quantity(processWasteExcludingJpops)}</strong><small>Proofing, frying, and topping; JPops excluded</small></div>
+        <div><span>Excess waste</span><strong>{quantity(excessWasteExcludingJpops)}</strong><small>Above 1% allowance; JPops excluded</small></div>
+        <div><span>Ending inventory</span><strong>{quantity(summary.endingInventory.total)}</strong><small>Ready quantity less POS sales and transfers; POS JPops unconverted</small></div>
       </div>
     </section>
   )

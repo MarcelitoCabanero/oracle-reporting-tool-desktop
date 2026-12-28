@@ -39,18 +39,7 @@ WITH Sales AS (
         DATEPART(HOUR, DetailPostingTime) AS HourNum,
         SUM(CASE WHEN Category = 'Ring' THEN qty ELSE 0 END) AS RingSold,
         SUM(CASE WHEN Category = 'Shell' THEN qty ELSE 0 END) AS ShellSold,
-CAST(
-    ROUND(
-        SUM(
-            CASE
-                WHEN Category = 'Jpops'
-                THEN qty * 7.0 / 35
-                ELSE 0
-            END
-        ),
-        0
-    ) AS INT
-) AS JpopsSold,
+        CAST(ROUND(SUM(CASE WHEN Category = 'Jpops' THEN qty ELSE 0 END), 0) AS INT) AS JpopsSold,
 		SUM(CASE WHEN Category = 'JClub' THEN qty ELSE 0 END) AS jclubsold
     FROM dbo.v_itemdetail
     WHERE (rvc_type <> 'FOC Waste')
